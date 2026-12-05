@@ -68,7 +68,7 @@ use std::fmt;
 use std::io;
 use std::io::prelude::*;
 use std::marker::PhantomData;
-use std::mem::{self, ManuallyDrop, MaybeUninit};
+use std::mem::{self, MaybeUninit};
 use std::ops::Deref;
 use std::panic::resume_unwind;
 use std::path::Path;
@@ -77,6 +77,7 @@ use std::slice;
 use std::str;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use crate::bio::{Bio, BioRef, Io};
 use crate::dh::DhRef;
 use crate::ec::EcKeyRef;
 use crate::error::ErrorStack;
@@ -86,7 +87,6 @@ use crate::nid::Nid;
 use crate::pkey::Public;
 use crate::pkey::{HasPrivate, Id, PKeyRef, Params, Private};
 use crate::srtp::{SrtpProtectionProfile, SrtpProtectionProfileRef};
-use crate::ssl::bio::BioMethod;
 use crate::ssl::callbacks::*;
 use crate::ssl::error::InnerError;
 use crate::stack::{Stack, StackRef, Stackable};
@@ -129,7 +129,6 @@ pub use self::trust_anchors::{
 
 mod alpn;
 mod async_callbacks;
-mod bio;
 mod callbacks;
 mod connector;
 #[cfg(feature = "credential")]
@@ -2189,7 +2188,6 @@ impl SslContextBuilder {
         }
 
         // OTOH, it's not safe to return a shared &X509Store when the builder owns it exclusively
-
         Ok(
             unsafe {
                 X509StoreBuilderRef::from_ptr_mut(ffi::SSL_CTX_get_cert_store(self.as_ptr()))
@@ -5060,19 +5058,8 @@ impl<S> MidHandshakeSslStream<S> {
 
 /// A TLS session over a stream.
 pub struct SslStream<S> {
-    ssl: ManuallyDrop<Ssl>,
-    method: ManuallyDrop<BioMethod>,
+    ssl: Ssl,
     _p: PhantomData<S>,
-}
-
-impl<S> Drop for SslStream<S> {
-    fn drop(&mut self) {
-        // ssl holds a reference to method internally so it has to drop first
-        unsafe {
-            ManuallyDrop::drop(&mut self.ssl);
-            ManuallyDrop::drop(&mut self.method);
-        }
-    }
 }
 
 impl<S> fmt::Debug for SslStream<S>
@@ -5094,15 +5081,14 @@ impl<S: Read + Write> SslStream<S> {
     /// with the peer. The `connect` and `accept` methods can be used to
     /// explicitly perform the handshake.
     pub fn new(ssl: Ssl, stream: S) -> Result<Self, ErrorStack> {
-        let (bio, method) = bio::new(stream)?;
+        let bio = Bio::from_method(Io::new(stream))?.into_ptr();
 
         unsafe {
             ffi::SSL_set_bio(ssl.as_ptr(), bio, bio);
         }
 
         Ok(SslStream {
-            ssl: ManuallyDrop::new(ssl),
-            method: ManuallyDrop::new(method),
+            ssl,
             _p: PhantomData,
         })
     }
@@ -5292,28 +5278,33 @@ impl<S> SslStream<S> {
     }
 
     fn check_panic(&mut self) {
-        if let Some(err) = unsafe { bio::take_panic::<S>(self.ssl.get_raw_rbio()) } {
+        if let Some(err) = self.bio_mut().take_panic() {
             resume_unwind(err)
         }
     }
 
     fn get_bio_error(&mut self) -> Option<io::Error> {
-        unsafe { bio::take_error::<S>(self.ssl.get_raw_rbio()) }
+        self.bio_mut().method_data_mut().take_error()
+    }
+
+    fn bio(&self) -> &BioRef<Io<S>> {
+        unsafe { BioRef::from_ptr(self.ssl.get_raw_rbio()) }
+    }
+
+    fn bio_mut(&mut self) -> &mut BioRef<Io<S>> {
+        unsafe { BioRef::from_ptr_mut(self.ssl.get_raw_rbio()) }
     }
 
     /// Converts the SslStream to the underlying data stream.
     #[must_use]
-    pub fn into_inner(self) -> S {
-        unsafe { bio::take_stream::<S>(self.ssl.get_raw_rbio()) }
+    pub fn into_inner(mut self) -> S {
+        self.bio_mut().method_data_mut().take()
     }
 
     /// Returns a shared reference to the underlying stream.
     #[must_use]
     pub fn get_ref(&self) -> &S {
-        unsafe {
-            let bio = self.ssl.get_raw_rbio();
-            bio::get_ref(bio)
-        }
+        self.bio().method_data().get_ref()
     }
 
     /// Returns a mutable reference to the underlying stream.
@@ -5323,10 +5314,7 @@ impl<S> SslStream<S> {
     /// It is inadvisable to read from or write to the underlying stream as it
     /// will most likely corrupt the SSL session.
     pub fn get_mut(&mut self) -> &mut S {
-        unsafe {
-            let bio = self.ssl.get_raw_rbio();
-            bio::get_mut(bio)
-        }
+        self.bio_mut().method_data_mut().get_mut()
     }
 
     /// Returns a shared reference to the `Ssl` object associated with this stream.
@@ -5481,10 +5469,7 @@ impl<S> SslStreamBuilder<S> {
     /// Returns a shared reference to the underlying stream.
     #[must_use]
     pub fn get_ref(&self) -> &S {
-        unsafe {
-            let bio = self.inner.ssl.get_raw_rbio();
-            bio::get_ref(bio)
-        }
+        self.inner.bio().method_data().get_ref()
     }
 
     /// Returns a mutable reference to the underlying stream.
@@ -5494,10 +5479,7 @@ impl<S> SslStreamBuilder<S> {
     /// It is inadvisable to read from or write to the underlying stream as it
     /// will most likely corrupt the SSL session.
     pub fn get_mut(&mut self) -> &mut S {
-        unsafe {
-            let bio = self.inner.ssl.get_raw_rbio();
-            bio::get_mut(bio)
-        }
+        self.inner.bio_mut().method_data_mut().get_mut()
     }
 
     /// Returns a shared reference to the `Ssl` object associated with this builder.
@@ -5520,10 +5502,10 @@ impl<S> SslStreamBuilder<S> {
     /// This function panics if the given mtu size can't be represented in a positive `c_long` range
     #[deprecated(note = "Use SslRef::set_mtu instead", since = "0.10.30")]
     pub fn set_dtls_mtu_size(&mut self, mtu_size: usize) {
-        unsafe {
-            let bio = self.inner.ssl.get_raw_rbio();
-            bio::set_dtls_mtu_size::<S>(bio, mtu_size);
-        }
+        self.inner
+            .bio_mut()
+            .method_data_mut()
+            .set_dtls_mtu_size(mtu_size);
     }
 }
 
