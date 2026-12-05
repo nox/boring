@@ -2,9 +2,8 @@ use foreign_types::{ForeignType, ForeignTypeRef};
 use openssl_macros::corresponds;
 use std::mem;
 use std::path::Path;
-use std::ptr;
 
-use super::{path_to_cstring, SslContextBuilder, SslContextRef, SslRef};
+use super::{SslContextBuilder, SslContextRef, SslRef};
 use crate::cvt;
 use crate::error::ErrorStack;
 use crate::ffi;
@@ -67,9 +66,7 @@ impl SslContextBuilder {
     /// if present, or defaults specified at OpenSSL build time otherwise.
     #[corresponds(SSL_CTX_set_default_verify_paths)]
     pub fn set_default_verify_paths(&mut self) -> Result<(), ErrorStack> {
-        self.try_cert_store_mut()?;
-
-        unsafe { cvt(ffi::SSL_CTX_set_default_verify_paths(self.as_ptr())) }
+        self.try_cert_store_mut()?.set_default_paths()
     }
 
     /// Loads trusted root certificates from a file.
@@ -87,18 +84,7 @@ impl SslContextBuilder {
         ca_file: Option<&Path>,
         ca_path: Option<&Path>,
     ) -> Result<(), ErrorStack> {
-        self.try_cert_store_mut()?;
-
-        let ca_file = ca_file.map(path_to_cstring).transpose()?;
-        let ca_path = ca_path.map(path_to_cstring).transpose()?;
-
-        unsafe {
-            cvt(ffi::SSL_CTX_load_verify_locations(
-                self.as_ptr(),
-                ca_file.as_ref().map_or(ptr::null(), |s| s.as_ptr()),
-                ca_path.as_ref().map_or(ptr::null(), |s| s.as_ptr()),
-            ))
-        }
+        self.try_cert_store_mut()?.load_locations(ca_file, ca_path)
     }
 
     /// Returns a shared reference to the context's certificate store.
