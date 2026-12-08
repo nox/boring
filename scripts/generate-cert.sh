@@ -26,6 +26,7 @@ if ! command -v openssl >/dev/null 2>&1; then
 fi
 
 required_keys=(
+  "${boring_test}/ecdsa-key.pem"
   "${boring_test}/key.pem"
   "${boring_test}/root-ca.key"
   "${boring_test}/root-ca-2.key"
@@ -93,6 +94,12 @@ authorityKeyIdentifier = keyid:always
 basicConstraints = CA:false
 keyUsage = critical,digitalSignature,keyEncipherment
 
+[ ecdsa_server ]
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+basicConstraints = CA:false
+keyUsage = critical,digitalSignature
+
 [ localhost_ca ]
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid:always
@@ -122,6 +129,7 @@ expired_start=20231204103047Z
 expired_end=20231214103047Z
 root_subject="/C=AU/ST=Some-State/O=Internet Widgits Pty Ltd"
 server_subject="${root_subject}/CN=foobar.com"
+ecdsa_server_subject="${root_subject}/CN=ecdsa.foobar.com"
 intermediate_subject="/C=AU/ST=Some-State/O=Internet Widgits Pty Ltd Intermediate"
 path_len_root_subject="/CN=Path Len Rollover Test Root"
 path_len_int2_subject="/CN=Path Len Rollover Test Int2"
@@ -258,6 +266,11 @@ sign \
   "${active_start}" "${active_end}" "${boring_ssl_test}/cert.pem"
 sign \
   "${boring_test}/root-ca.pem" "${boring_test}/root-ca.key" \
+  "${boring_test}/ecdsa-key.pem" "${ecdsa_server_subject}" \
+  ecdsa_server 1005 "${active_start}" "${active_end}" \
+  "${boring_test}/ecdsa-cert.pem"
+sign \
+  "${boring_test}/root-ca.pem" "${boring_test}/root-ca.key" \
   "${boring_test}/key.pem" \
   "/C=AU/ST=Some-State/L=Internet Widgits Pty Ltd/CN=*.foobar.com" \
   server 1002 "${active_start}" "${active_end}" \
@@ -379,6 +392,7 @@ chmod 0644 \
   "${boring_test}/cert-wildcard.pem" \
   "${boring_test}/cert-with-intermediate.pem" \
   "${boring_test}/certs.pem" \
+  "${boring_test}/ecdsa-cert.pem" \
   "${boring_test}/intermediate-ca.pem" \
   "${boring_test}/path-len-rollover-int1.pem" \
   "${boring_test}/path-len-rollover-int2.pem" \

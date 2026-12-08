@@ -124,8 +124,10 @@ pub use self::ticket_key::{
     TicketKeyName, TicketKeyOperation, TicketKeyOutcome,
 };
 pub use self::trust_anchors::{
-    BorrowedTrustAnchorIdList, OwnedTrustAnchorIdList, TrustAnchorIdList, TrustAnchorIdListError,
-    TrustAnchorIdListIter,
+    BorrowedTrustAnchorGroup, BorrowedTrustAnchorId, BorrowedTrustAnchorIdList,
+    OwnedTrustAnchorGroup, OwnedTrustAnchorId, OwnedTrustAnchorIdList, TrustAnchorGroup,
+    TrustAnchorGroupBuilder, TrustAnchorGroupError, TrustAnchorId, TrustAnchorIdError,
+    TrustAnchorIdList, TrustAnchorIdListError, TrustAnchorIdListIter,
 };
 
 mod alpn;
@@ -4912,6 +4914,14 @@ impl SslRef {
     #[cfg(feature = "credential")]
     pub fn add_credential(&mut self, credential: &SslCredentialRef) -> Result<(), ErrorStack> {
         unsafe { cvt_0i(ffi::SSL_add1_credential(self.as_ptr(), credential.as_ptr())).map(|_| ()) }
+    }
+
+    /// Removes all credentials, certificates, and private keys configured on this `Ssl`.
+    #[corresponds(SSL_certs_clear)]
+    pub fn clear_certs(&mut self) {
+        unsafe {
+            ffi::SSL_certs_clear(self.as_ptr());
+        }
     }
 
     /// Returns the public key sent by the other peer, `None` if there is no ongoing handshake.

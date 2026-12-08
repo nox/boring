@@ -1,6 +1,10 @@
+#[cfg(feature = "credential")]
+use super::SslCredentialBuilder;
 use super::{SslContextBuilder, SslRef, SslSessionRef};
 use crate::cbb::Cbb;
 use crate::crypto_buffer::CryptoBuffer;
+#[cfg(feature = "credential")]
+use crate::crypto_buffer::CryptoBufferRef;
 use crate::error::ErrorStack;
 use crate::util::DebugBytes;
 use crate::{cvt, ffi};
@@ -104,6 +108,11 @@ impl SctList<CryptoBuffer> {
                     "encoded SCT list did not fill its buffer",
                 )))
             })
+    }
+
+    #[cfg(feature = "credential")]
+    fn as_buffer(&self) -> &CryptoBufferRef {
+        &self.0
     }
 }
 
@@ -466,6 +475,35 @@ impl SslRef {
                 self.as_ptr(),
                 list.as_ptr(),
                 list.len(),
+            ))
+        }
+    }
+}
+
+#[cfg(feature = "credential")]
+impl SslCredentialBuilder {
+    /// Copies and sets the signed certificate timestamp list for an X.509 credential.
+    #[corresponds(SSL_CREDENTIAL_set1_signed_cert_timestamp_list)]
+    pub fn set_signed_cert_timestamp_list(
+        &mut self,
+        list: &SctList<impl AsRef<[u8]>>,
+    ) -> Result<(), ErrorStack> {
+        let list = SctList(CryptoBuffer::copy_from_slice(list.as_bytes())?);
+        self.set_buffered_signed_cert_timestamp_list(&list)
+    }
+
+    /// Sets a buffered signed certificate timestamp list for an X.509 credential.
+    ///
+    /// BoringSSL retains the buffer.
+    #[corresponds(SSL_CREDENTIAL_set1_signed_cert_timestamp_list)]
+    pub fn set_buffered_signed_cert_timestamp_list(
+        &mut self,
+        list: &BufferedSctList,
+    ) -> Result<(), ErrorStack> {
+        unsafe {
+            cvt(ffi::SSL_CREDENTIAL_set1_signed_cert_timestamp_list(
+                self.as_ptr(),
+                list.as_buffer().as_ptr(),
             ))
         }
     }

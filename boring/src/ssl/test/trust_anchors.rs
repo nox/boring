@@ -1,10 +1,96 @@
 use super::server::Server;
+use crate::bn::BigNum;
 use crate::ssl::{
-    BorrowedTrustAnchorIdList, OwnedTrustAnchorIdList, Ssl, SslContext, SslInfoCallbackMode,
-    SslMethod, TrustAnchorIdList,
+    BorrowedTrustAnchorGroup, BorrowedTrustAnchorId, BorrowedTrustAnchorIdList,
+    OwnedTrustAnchorGroup, OwnedTrustAnchorId, OwnedTrustAnchorIdList, Ssl, SslContext,
+    SslInfoCallbackMode, SslMethod, TrustAnchorGroup, TrustAnchorId, TrustAnchorIdList,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+
+#[test]
+fn trust_anchor_id_validates_and_borrows() {
+    let bytes = [0x81, 0xfd, 0x59, 0x01];
+    let id = TrustAnchorId::from_bytes(&bytes).unwrap();
+
+    assert_eq!(id.as_bytes(), bytes);
+    assert_eq!(id.as_bytes().as_ptr(), bytes.as_ptr());
+    assert_eq!(format!("{id:?}"), "TrustAnchorId(32473.1)");
+
+    let owned: OwnedTrustAnchorId = id.to_owned();
+    let borrowed: BorrowedTrustAnchorId<'_> = owned.as_ref();
+    assert_eq!(borrowed.as_bytes(), bytes);
+    assert_ne!(owned.as_bytes().as_ptr(), bytes.as_ptr());
+}
+
+#[test]
+fn trust_anchor_id_rejects_invalid_values() {
+    assert_eq!(
+        TrustAnchorId::from_bytes(&[]).unwrap_err().to_string(),
+        "trust-anchor ID must not be empty"
+    );
+    assert_eq!(
+        TrustAnchorId::from_bytes(&[0x80]).unwrap_err().to_string(),
+        "trust-anchor ID is not a valid relative OID"
+    );
+    assert_eq!(
+        TrustAnchorId::from_bytes(&[1; 33]).unwrap_err().to_string(),
+        "trust-anchor ID is 33 bytes, exceeding the maximum of 32 bytes"
+    );
+}
+
+#[test]
+fn trust_anchor_group_builder_encodes_and_formats_ranges() {
+    let enterprise = BigNum::from_u32(32473).unwrap();
+    let range_min = BigNum::from_u32(123).unwrap();
+    let range_max = BigNum::from_u32(456).unwrap();
+    let unbounded_min = BigNum::from_u32(789).unwrap();
+    let mut builder = TrustAnchorGroup::builder();
+    builder.push_exact(&enterprise).unwrap();
+    builder.push_range(&range_min, &range_max).unwrap();
+    builder.push_range_from(&unbounded_min).unwrap();
+    let group = builder.build().unwrap();
+
+    let expected = [
+        0x81, 0xfd, 0x59, 0x81, 0xfd, 0x59, 0x7b, 0x83, 0x48, 0x86, 0x15, 0x80,
+    ];
+    assert_eq!(group.as_bytes(), expected);
+    assert_eq!(
+        format!("{group:?}"),
+        "TrustAnchorGroup { components: [32473, 123..=456, 789..] }"
+    );
+
+    let borrowed: BorrowedTrustAnchorGroup<'_> = TrustAnchorGroup::from_bytes(&expected).unwrap();
+    let copied: OwnedTrustAnchorGroup = borrowed.to_owned();
+    assert_eq!(copied.as_bytes(), expected);
+}
+
+#[test]
+fn trust_anchor_group_builder_supports_arbitrary_size_components() {
+    let value = BigNum::from_dec_str("18446744073709551617").unwrap();
+    let mut builder = TrustAnchorGroup::builder();
+    builder.push_exact(&value).unwrap();
+    let group = builder.build().unwrap();
+    let component = [0x82, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01];
+
+    assert_eq!(group.as_bytes(), [component, component].concat());
+}
+
+#[test]
+fn trust_anchor_group_rejects_invalid_patterns() {
+    let one = BigNum::from_u32(1).unwrap();
+    let two = BigNum::from_u32(2).unwrap();
+    let negative = BigNum::from_dec_str("-1").unwrap();
+
+    assert!(TrustAnchorGroup::builder().build().is_err());
+    assert!(TrustAnchorGroup::from_bytes(&[0x80, 0x01]).is_err());
+    assert!(TrustAnchorGroup::from_bytes(&[0x01]).is_err());
+    assert!(TrustAnchorGroup::from_bytes(&[0x02, 0x01]).is_err());
+
+    let mut builder = TrustAnchorGroup::builder();
+    assert!(builder.push_exact(&negative).is_err());
+    assert!(builder.push_range(&two, &one).is_err());
+}
 
 #[test]
 fn set_requested_trust_anchors_single_id() {
