@@ -85,6 +85,10 @@ jobs:
             echo 2>&1 "error: boring dependencies must match workspace version $WORKSPACE_VERSION"
             exit 1
           fi
+      - name: MinGW bindings consistency
+        run: |
+          cargo run --locked -p boring-mingw -- boring/src/x509/store/mingw/bindings.rs
+          git diff --exit-code -- boring/src/x509/store/mingw/bindings.rs
 
   test-patch-without-git:
     name: Test patch fallback without Git

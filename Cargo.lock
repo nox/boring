@@ -87,6 +87,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "boring-mingw"
+version = "5.7.1"
+dependencies = [
+ "windows-bindgen",
+]
+
+[[package]]
 name = "boring-sys"
 version = "5.7.1"
 dependencies = [
@@ -1024,10 +1031,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
+name = "windows-bindgen"
+version = "0.103.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67598544cfa118f2786703620bbdcc7d294a69cb498d74118560d0a59a1b2c84"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "windows-default",
+ "windows-metadata",
+]
+
+[[package]]
+name = "windows-default"
+version = "0.102.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "647413398b9a677ab6a4b532c5d7ccbbaa4b67b32c144a57d439af83b7e86c1f"
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-metadata"
+version = "0.102.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2273170091edfe338bd42860f569d8714e59c25dade78e8a8e586a062aa8fe3"
 
 [[package]]
 name = "windows-sys"

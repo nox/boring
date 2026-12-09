@@ -51,6 +51,9 @@ use foreign_types::{ForeignType, ForeignTypeRef};
 use openssl_macros::corresponds;
 use std::mem::ManuallyDrop;
 
+#[cfg(all(windows, target_env = "gnu"))]
+mod mingw;
+
 foreign_type_and_impl_send_sync! {
     type CType = ffi::X509_STORE;
     fn drop = ffi::X509_STORE_free;
@@ -100,7 +103,15 @@ impl X509StoreBuilderRef {
     /// build time otherwise.
     #[corresponds(X509_STORE_set_default_paths)]
     pub fn set_default_paths(&mut self) -> Result<(), ErrorStack> {
-        unsafe { cvt(ffi::X509_STORE_set_default_paths(self.as_ptr())) }
+        #[cfg(all(windows, target_env = "gnu"))]
+        {
+            return self.set_default_paths_mingw();
+        }
+
+        #[cfg(not(all(windows, target_env = "gnu")))]
+        unsafe {
+            cvt(ffi::X509_STORE_set_default_paths(self.as_ptr()))
+        }
     }
 
     /// Sets certificate chain validation related flags.

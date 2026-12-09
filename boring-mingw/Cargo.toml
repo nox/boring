@@ -1,0 +1,10 @@
+[package]
+name = "boring-mingw"
+version.workspace = true
+publish = false
+repository.workspace = true
+edition.workspace = true
+rust-version = "1.93"
+
+[dependencies]
+windows-bindgen.workspace = true

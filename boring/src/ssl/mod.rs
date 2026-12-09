@@ -1582,9 +1582,16 @@ impl SslContextBuilder {
     /// if present, or defaults specified at OpenSSL build time otherwise.
     #[corresponds(SSL_CTX_set_default_verify_paths)]
     pub fn set_default_verify_paths(&mut self) -> Result<(), ErrorStack> {
-        self.try_cert_store_mut()?;
+        #[cfg(all(windows, target_env = "gnu"))]
+        {
+            return self.try_cert_store_mut()?.set_default_paths();
+        }
 
-        unsafe { cvt(ffi::SSL_CTX_set_default_verify_paths(self.as_ptr())) }
+        #[cfg(not(all(windows, target_env = "gnu")))]
+        unsafe {
+            self.try_cert_store_mut()?;
+            cvt(ffi::SSL_CTX_set_default_verify_paths(self.as_ptr()))
+        }
     }
 
     /// Loads trusted root certificates from a file.

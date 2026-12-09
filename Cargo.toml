@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "boring",
+    "boring-mingw",
     "boring-sys",
     "tokio-boring",
     "hyper-boring"
@@ -49,3 +50,4 @@ openssl-macros = "0.1.1"
 tower = "0.4"
 tower-layer = "0.3"
 tower-service = "0.3"
+windows-bindgen = "0.103.1"
