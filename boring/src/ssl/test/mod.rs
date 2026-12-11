@@ -11,6 +11,7 @@ use std::thread;
 
 use crate::asn1::Asn1StringRef;
 use crate::error::ErrorStack;
+use crate::ffi;
 use crate::hash::MessageDigest;
 use crate::pkey::{Id, PKey};
 use crate::srtp::SrtpProfileId;
@@ -867,7 +868,7 @@ fn refcount_ssl_context() {
 #[test]
 fn raw_ssl_preserves_context_before_first_context_swap() {
     let initial_ctx = SslContext::builder(SslMethod::tls()).unwrap().build();
-    let mut ssl = unsafe { Ssl::from_ptr(crate::ffi::SSL_new(initial_ctx.as_ptr())) };
+    let mut ssl = unsafe { Ssl::from_ptr(ffi::SSL_new(initial_ctx.as_ptr())) };
 
     assert_eq!(ssl.session_ctx().as_ptr(), initial_ctx.as_ptr());
 
@@ -890,7 +891,7 @@ fn raw_ssl_new_custom_verify() {
     let mut ctx = SslContext::builder(SslMethod::tls()).unwrap();
     ctx.set_custom_verify_callback(SslVerifyMode::PEER, |_ssl| Ok(()));
     let ctx = ctx.build();
-    let ssl = unsafe { Ssl::from_ptr(crate::ffi::SSL_new(ctx.as_ptr())) };
+    let ssl = unsafe { Ssl::from_ptr(ffi::SSL_new(ctx.as_ptr())) };
     let mut stream = ssl.connect(server.connect_tcp()).unwrap();
 
     stream.read_exact(&mut [0]).unwrap();
@@ -1618,7 +1619,7 @@ fn cipher_id() {
     assert_eq!(cipher.protocol_id(), id.as_raw());
     assert_eq!(
         cipher.key_exchange_nid().unwrap().as_raw(),
-        crate::ffi::NID_kx_ecdhe
+        ffi::NID_kx_ecdhe
     );
     assert_eq!(SslCipher::from_value(id.as_raw()).unwrap().id(), id);
 }
@@ -1923,10 +1924,7 @@ fn test_msg_callback() {
     assert!(wrote_client_hello.load(Ordering::Relaxed));
     assert!(received_server_hello.load(Ordering::Relaxed));
     assert!(observed_header.load(Ordering::Relaxed));
-    assert_eq!(
-        SslContentType::HANDSHAKE.as_raw(),
-        crate::ffi::SSL3_RT_HANDSHAKE
-    );
+    assert_eq!(SslContentType::HANDSHAKE.as_raw(), ffi::SSL3_RT_HANDSHAKE);
 }
 
 #[test]
@@ -2093,7 +2091,7 @@ fn test_all_compliance_policies() {
             "SSL maximum version for {policy:?}"
         );
         assert_eq!(
-            SslOptions::from_bits_retain(unsafe { crate::ffi::SSL_get_options(ssl.as_ptr()) })
+            SslOptions::from_bits_retain(unsafe { ffi::SSL_get_options(ssl.as_ptr()) })
                 .contains(SslOptions::CIPHER_SERVER_PREFERENCE),
             server_preference,
             "SSL server preference for {policy:?}"

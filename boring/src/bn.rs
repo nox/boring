@@ -32,7 +32,6 @@ use std::{fmt, ptr};
 
 use crate::asn1::Asn1Integer;
 use crate::error::ErrorStack;
-use crate::ffi::BN_is_negative;
 use crate::string::OpensslString;
 use crate::{cvt, cvt_n, cvt_p};
 use openssl_macros::corresponds;
@@ -72,10 +71,7 @@ impl BigNumContext {
     /// Returns a new `BigNumContext`.
     #[corresponds(BN_CTX_new)]
     pub fn new() -> Result<BigNumContext, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::BN_CTX_new()).map(|p| BigNumContext::from_ptr(p))
-        }
+        unsafe { cvt_p(ffi::BN_CTX_new()).map(|p| BigNumContext::from_ptr(p)) }
     }
 }
 
@@ -289,7 +285,7 @@ impl BigNumRef {
     #[corresponds(BN_is_negative)]
     #[must_use]
     pub fn is_negative(&self) -> bool {
-        unsafe { BN_is_negative(self.as_ptr()) == 1 }
+        unsafe { ffi::BN_is_negative(self.as_ptr()) == 1 }
     }
 
     #[corresponds(BN_is_odd)]
@@ -848,7 +844,6 @@ impl BigNum {
     #[corresponds(BN_new)]
     pub fn new() -> Result<BigNum, ErrorStack> {
         unsafe {
-            ffi::init();
             let v = cvt_p(ffi::BN_new())?;
             Ok(BigNum::from_ptr(v))
         }
@@ -897,7 +892,6 @@ impl BigNum {
     #[corresponds(BN_bin2bn)]
     pub fn from_slice(n: &[u8]) -> Result<BigNum, ErrorStack> {
         unsafe {
-            ffi::init();
             assert!(n.len() <= c_int::MAX as usize);
             cvt_p(ffi::BN_bin2bn(n.as_ptr(), n.len(), ptr::null_mut())).map(|p| BigNum::from_ptr(p))
         }

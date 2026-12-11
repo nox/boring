@@ -48,8 +48,6 @@ use crate::pkey::{HasPrivate, HasPublic, PKeyRef};
 use crate::rsa::Padding;
 use crate::{cvt, cvt_p};
 
-use crate::ffi::{EVP_MD_CTX_free, EVP_MD_CTX_new};
-
 /// Salt lengths that must be used with `set_rsa_pss_saltlen`.
 pub struct RsaPssSaltlen(c_int);
 
@@ -87,7 +85,7 @@ impl Drop for Signer<'_> {
     fn drop(&mut self) {
         // pkey_ctx is owned by the md_ctx, so no need to explicitly free it.
         unsafe {
-            EVP_MD_CTX_free(self.md_ctx);
+            ffi::EVP_MD_CTX_free(self.md_ctx);
         }
     }
 }
@@ -126,9 +124,7 @@ impl<'a> Signer<'a> {
         T: HasPrivate,
     {
         unsafe {
-            ffi::init();
-
-            let ctx = cvt_p(EVP_MD_CTX_new())?;
+            let ctx = cvt_p(ffi::EVP_MD_CTX_new())?;
             let mut pctx: *mut ffi::EVP_PKEY_CTX = ptr::null_mut();
             let r = ffi::EVP_DigestSignInit(
                 ctx,
@@ -138,7 +134,7 @@ impl<'a> Signer<'a> {
                 pkey.as_ptr(),
             );
             if r != 1 {
-                EVP_MD_CTX_free(ctx);
+                ffi::EVP_MD_CTX_free(ctx);
                 return Err(ErrorStack::get());
             }
 
@@ -331,7 +327,7 @@ impl Drop for Verifier<'_> {
     fn drop(&mut self) {
         // pkey_ctx is owned by the md_ctx, so no need to explicitly free it.
         unsafe {
-            EVP_MD_CTX_free(self.md_ctx);
+            ffi::EVP_MD_CTX_free(self.md_ctx);
         }
     }
 }
@@ -369,9 +365,7 @@ impl<'a> Verifier<'a> {
         T: HasPublic,
     {
         unsafe {
-            ffi::init();
-
-            let ctx = cvt_p(EVP_MD_CTX_new())?;
+            let ctx = cvt_p(ffi::EVP_MD_CTX_new())?;
             let mut pctx: *mut ffi::EVP_PKEY_CTX = ptr::null_mut();
             let r = ffi::EVP_DigestVerifyInit(
                 ctx,
@@ -381,7 +375,7 @@ impl<'a> Verifier<'a> {
                 pkey.as_ptr(),
             );
             if r != 1 {
-                EVP_MD_CTX_free(ctx);
+                ffi::EVP_MD_CTX_free(ctx);
                 return Err(ErrorStack::get());
             }
 
@@ -465,8 +459,11 @@ impl<'a> Verifier<'a> {
     #[corresponds(EVP_DigestVerifyFinal)]
     pub fn verify(&self, signature: &[u8]) -> Result<bool, ErrorStack> {
         unsafe {
-            let r =
-                EVP_DigestVerifyFinal(self.md_ctx, signature.as_ptr().cast_mut(), signature.len());
+            let r = ffi::EVP_DigestVerifyFinal(
+                self.md_ctx,
+                signature.as_ptr().cast_mut(),
+                signature.len(),
+            );
             match r {
                 1 => Ok(true),
                 0 => {
@@ -511,8 +508,6 @@ impl Write for Verifier<'_> {
         Ok(())
     }
 }
-
-use crate::ffi::EVP_DigestVerifyFinal;
 
 #[cfg(test)]
 mod test {

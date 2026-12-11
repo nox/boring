@@ -15,8 +15,6 @@ impl HmacCtx {
     /// Creates a new HMAC context.
     #[corresponds(HMAC_CTX_new)]
     pub fn new() -> Result<HmacCtx, ErrorStack> {
-        ffi::init();
-
         unsafe { cvt_p(ffi::HMAC_CTX_new()).map(|p| HmacCtx::from_ptr(p)) }
     }
 }
@@ -26,8 +24,6 @@ impl HmacCtxRef {
     ///
     #[corresponds(HMAC_Init_ex)]
     pub fn init(&mut self, key: &[u8], md: &MessageDigest) -> Result<(), ErrorStack> {
-        ffi::init();
-
         unsafe {
             cvt(ffi::HMAC_Init_ex(
                 self.as_ptr(),
@@ -47,8 +43,6 @@ pub struct Hmac(*mut ffi::HMAC_CTX);
 impl Hmac {
     /// Creates a new HMAC object with the given key and hash algorithm.
     pub fn init(key: &[u8], md: &MessageDigest) -> Result<Hmac, ErrorStack> {
-        ffi::init();
-
         let ctx = unsafe {
             let ctx = ffi::HMAC_CTX_new();
             cvt(ffi::HMAC_Init_ex(

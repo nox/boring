@@ -79,10 +79,7 @@ impl X509StoreContext {
     /// Creates a new `X509StoreContext` instance.
     #[corresponds(X509_STORE_CTX_new)]
     pub fn new() -> Result<X509StoreContext, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_STORE_CTX_new()).map(|p| X509StoreContext::from_ptr(p))
-        }
+        unsafe { cvt_p(ffi::X509_STORE_CTX_new()).map(|p| X509StoreContext::from_ptr(p)) }
     }
 
     /// Returns a new extra data index.
@@ -95,7 +92,6 @@ impl X509StoreContext {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_x509_store_ctx_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }
@@ -337,7 +333,7 @@ impl X509StoreContextRef {
     #[must_use]
     pub fn chain(&self) -> Option<&StackRef<X509>> {
         unsafe {
-            let chain = X509_STORE_CTX_get0_chain(self.as_ptr());
+            let chain = ffi::X509_STORE_CTX_get0_chain(self.as_ptr());
 
             if chain.is_null() {
                 None
@@ -386,22 +382,24 @@ impl X509Builder {
     /// Creates a new builder.
     #[corresponds(X509_new)]
     pub fn new() -> Result<X509Builder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_new()).map(|p| X509Builder(X509::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_new()).map(|p| X509Builder(X509::from_ptr(p))) }
     }
 
     /// Sets the notAfter constraint on the certificate.
     #[corresponds(X509_set1_notAfter)]
     pub fn set_not_after(&mut self, not_after: &Asn1TimeRef) -> Result<(), ErrorStack> {
-        unsafe { cvt(X509_set1_notAfter(self.0.as_ptr(), not_after.as_ptr())) }
+        unsafe { cvt(ffi::X509_set1_notAfter(self.0.as_ptr(), not_after.as_ptr())) }
     }
 
     /// Sets the notBefore constraint on the certificate.
     #[corresponds(X509_set1_notBefore)]
     pub fn set_not_before(&mut self, not_before: &Asn1TimeRef) -> Result<(), ErrorStack> {
-        unsafe { cvt(X509_set1_notBefore(self.0.as_ptr(), not_before.as_ptr())) }
+        unsafe {
+            cvt(ffi::X509_set1_notBefore(
+                self.0.as_ptr(),
+                not_before.as_ptr(),
+            ))
+        }
     }
 
     /// Sets the version of the certificate.
@@ -677,7 +675,7 @@ impl X509Ref {
     #[must_use]
     pub fn not_after(&self) -> &Asn1TimeRef {
         unsafe {
-            let date = X509_getm_notAfter(self.as_ptr());
+            let date = ffi::X509_getm_notAfter(self.as_ptr());
             assert!(!date.is_null());
             Asn1TimeRef::from_ptr(date)
         }
@@ -688,7 +686,7 @@ impl X509Ref {
     #[must_use]
     pub fn not_before(&self) -> &Asn1TimeRef {
         unsafe {
-            let date = X509_getm_notBefore(self.as_ptr());
+            let date = ffi::X509_getm_notBefore(self.as_ptr());
             assert!(!date.is_null());
             Asn1TimeRef::from_ptr(date)
         }
@@ -700,7 +698,7 @@ impl X509Ref {
     pub fn signature(&self) -> &Asn1BitStringRef {
         unsafe {
             let mut signature = ptr::null();
-            X509_get0_signature(&mut signature, ptr::null_mut(), self.as_ptr());
+            ffi::X509_get0_signature(&mut signature, ptr::null_mut(), self.as_ptr());
             assert!(!signature.is_null());
             Asn1BitStringRef::from_ptr(signature.cast_mut())
         }
@@ -712,7 +710,7 @@ impl X509Ref {
     pub fn signature_algorithm(&self) -> &X509AlgorithmRef {
         unsafe {
             let mut algor = ptr::null();
-            X509_get0_signature(ptr::null_mut(), &mut algor, self.as_ptr());
+            ffi::X509_get0_signature(ptr::null_mut(), &mut algor, self.as_ptr());
             assert!(!algor.is_null());
             X509AlgorithmRef::from_ptr(algor.cast_mut())
         }
@@ -815,7 +813,7 @@ impl ToOwned for X509Ref {
 
     fn to_owned(&self) -> X509 {
         unsafe {
-            X509_up_ref(self.as_ptr());
+            ffi::X509_up_ref(self.as_ptr());
             X509::from_ptr(self.as_ptr())
         }
     }
@@ -850,7 +848,6 @@ impl X509 {
     #[corresponds(PEM_read_bio_X509)]
     pub fn stack_from_pem(pem: &[u8]) -> Result<Vec<X509>, ErrorStack> {
         unsafe {
-            ffi::init();
             let bio = MemBioSlice::new(pem)?;
 
             let mut certs = vec![];
@@ -966,7 +963,6 @@ impl X509Extension {
         let value = CString::new(value).map_err(ErrorStack::internal_error)?;
         let mut ctx;
         unsafe {
-            ffi::init();
             let conf = conf.map_or(ptr::null_mut(), ConfRef::as_ptr);
             let context_ptr = match context {
                 Some(c) => c.as_ptr(),
@@ -1011,7 +1007,6 @@ impl X509Extension {
         let value = CString::new(value).map_err(ErrorStack::internal_error)?;
         let mut ctx;
         unsafe {
-            ffi::init();
             let conf = conf.map_or(ptr::null_mut(), ConfRef::as_ptr);
             let context_ptr = match context {
                 Some(c) => c.as_ptr(),
@@ -1042,7 +1037,6 @@ impl X509Extension {
         critical: bool,
         value: *mut c_void,
     ) -> Result<X509Extension, ErrorStack> {
-        ffi::init();
         unsafe {
             cvt_p(ffi::X509V3_EXT_i2d(nid.as_raw(), critical as _, value))
                 .map(|p| X509Extension::from_ptr(p))
@@ -1064,10 +1058,7 @@ pub struct X509NameBuilder(X509Name);
 impl X509NameBuilder {
     /// Creates a new builder.
     pub fn new() -> Result<X509NameBuilder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_NAME_new()).map(|p| X509NameBuilder(X509Name::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_NAME_new()).map(|p| X509NameBuilder(X509Name::from_ptr(p))) }
     }
 
     /// Add a field entry by str.
@@ -1335,10 +1326,7 @@ impl X509ReqBuilder {
     /// Returns a builder for a certificate request.
     #[corresponds(X509_REQ_new)]
     pub fn new() -> Result<X509ReqBuilder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_REQ_new()).map(|p| X509ReqBuilder(X509Req::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_REQ_new()).map(|p| X509ReqBuilder(X509Req::from_ptr(p))) }
     }
 
     /// Set the numerical value of the version field.
@@ -1482,7 +1470,7 @@ impl X509ReqRef {
     #[corresponds(X509_REQ_get_version)]
     #[must_use]
     pub fn version(&self) -> i32 {
-        unsafe { X509_REQ_get_version(self.as_ptr()) as i32 }
+        unsafe { ffi::X509_REQ_get_version(self.as_ptr()) as i32 }
     }
 
     /// Returns the subject name of the certificate request.
@@ -1490,7 +1478,7 @@ impl X509ReqRef {
     #[must_use]
     pub fn subject_name(&self) -> &X509NameRef {
         unsafe {
-            let name = X509_REQ_get_subject_name(self.as_ptr());
+            let name = ffi::X509_REQ_get_subject_name(self.as_ptr());
             assert!(!name.is_null());
             X509NameRef::from_ptr(name)
         }
@@ -1578,8 +1566,6 @@ impl X509VerifyError {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn error_string(&self) -> &'static str {
-        ffi::init();
-
         unsafe {
             let s = ffi::X509_verify_cert_error_string(c_long::from(self.0));
             CStr::from_ptr(s).to_str().unwrap_or_default()
@@ -1681,7 +1667,6 @@ impl GeneralName {
         asn1_type: Asn1Type,
         value: &[u8],
     ) -> Result<GeneralName, ErrorStack> {
-        ffi::init();
         unsafe {
             let gn = GeneralName::from_ptr(cvt_p(ffi::GENERAL_NAME_new())?);
             (*gn.as_ptr()).type_ = type_;
@@ -1719,7 +1704,6 @@ impl GeneralName {
 
     pub(crate) fn new_rid(oid: Asn1Object) -> Result<GeneralName, ErrorStack> {
         unsafe {
-            ffi::init();
             let gn = cvt_p(ffi::GENERAL_NAME_new())?;
             (*gn).type_ = ffi::GEN_RID;
             (*gn).d.registeredID = oid.into_ptr();
@@ -1811,7 +1795,7 @@ impl X509AlgorithmRef {
     pub fn object(&self) -> &Asn1ObjectRef {
         unsafe {
             let mut oid = ptr::null();
-            X509_ALGOR_get0(&mut oid, ptr::null_mut(), ptr::null_mut(), self.as_ptr());
+            ffi::X509_ALGOR_get0(&mut oid, ptr::null_mut(), ptr::null_mut(), self.as_ptr());
             assert!(!oid.is_null());
             Asn1ObjectRef::from_ptr(oid.cast_mut())
         }
@@ -1830,7 +1814,7 @@ impl X509ObjectRef {
     #[must_use]
     pub fn x509(&self) -> Option<&X509Ref> {
         unsafe {
-            let ptr = X509_OBJECT_get0_X509(self.as_ptr());
+            let ptr = ffi::X509_OBJECT_get0_X509(self.as_ptr());
             if ptr.is_null() {
                 None
             } else {
@@ -1843,15 +1827,6 @@ impl X509ObjectRef {
 impl Stackable for X509Object {
     type StackType = ffi::stack_st_X509_OBJECT;
 }
-
-use crate::ffi::{X509_get0_signature, X509_getm_notAfter, X509_getm_notBefore, X509_up_ref};
-
-use crate::ffi::{
-    X509_ALGOR_get0, X509_REQ_get_subject_name, X509_REQ_get_version, X509_STORE_CTX_get0_chain,
-    X509_set1_notAfter, X509_set1_notBefore,
-};
-
-use crate::ffi::X509_OBJECT_get0_X509;
 
 #[allow(bad_style)]
 unsafe fn X509_OBJECT_free(x: *mut ffi::X509_OBJECT) {

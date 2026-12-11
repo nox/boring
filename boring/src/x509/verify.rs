@@ -63,7 +63,6 @@ impl X509VerifyParam {
     #[corresponds(X509_VERIFY_PARAM_new)]
     pub fn new() -> Result<Self, ErrorStack> {
         unsafe {
-            ffi::init();
             let handle = cvt_p(ffi::X509_VERIFY_PARAM_new())?;
             Ok(Self::from_ptr(handle))
         }

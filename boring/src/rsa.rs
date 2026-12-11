@@ -194,7 +194,7 @@ where
     pub fn d(&self) -> &BigNumRef {
         unsafe {
             let mut d = ptr::null();
-            RSA_get0_key(self.as_ptr(), ptr::null_mut(), ptr::null_mut(), &mut d);
+            ffi::RSA_get0_key(self.as_ptr(), ptr::null_mut(), ptr::null_mut(), &mut d);
             BigNumRef::from_ptr(d.cast_mut())
         }
     }
@@ -205,7 +205,7 @@ where
     pub fn p(&self) -> Option<&BigNumRef> {
         unsafe {
             let mut p = ptr::null();
-            RSA_get0_factors(self.as_ptr(), &mut p, ptr::null_mut());
+            ffi::RSA_get0_factors(self.as_ptr(), &mut p, ptr::null_mut());
             if p.is_null() {
                 None
             } else {
@@ -220,7 +220,7 @@ where
     pub fn q(&self) -> Option<&BigNumRef> {
         unsafe {
             let mut q = ptr::null();
-            RSA_get0_factors(self.as_ptr(), ptr::null_mut(), &mut q);
+            ffi::RSA_get0_factors(self.as_ptr(), ptr::null_mut(), &mut q);
             if q.is_null() {
                 None
             } else {
@@ -235,7 +235,7 @@ where
     pub fn dmp1(&self) -> Option<&BigNumRef> {
         unsafe {
             let mut dp = ptr::null();
-            RSA_get0_crt_params(self.as_ptr(), &mut dp, ptr::null_mut(), ptr::null_mut());
+            ffi::RSA_get0_crt_params(self.as_ptr(), &mut dp, ptr::null_mut(), ptr::null_mut());
             if dp.is_null() {
                 None
             } else {
@@ -250,7 +250,7 @@ where
     pub fn dmq1(&self) -> Option<&BigNumRef> {
         unsafe {
             let mut dq = ptr::null();
-            RSA_get0_crt_params(self.as_ptr(), ptr::null_mut(), &mut dq, ptr::null_mut());
+            ffi::RSA_get0_crt_params(self.as_ptr(), ptr::null_mut(), &mut dq, ptr::null_mut());
             if dq.is_null() {
                 None
             } else {
@@ -265,7 +265,7 @@ where
     pub fn iqmp(&self) -> Option<&BigNumRef> {
         unsafe {
             let mut qi = ptr::null();
-            RSA_get0_crt_params(self.as_ptr(), ptr::null_mut(), ptr::null_mut(), &mut qi);
+            ffi::RSA_get0_crt_params(self.as_ptr(), ptr::null_mut(), ptr::null_mut(), &mut qi);
             if qi.is_null() {
                 None
             } else {
@@ -391,7 +391,7 @@ where
     pub fn n(&self) -> &BigNumRef {
         unsafe {
             let mut n = ptr::null();
-            RSA_get0_key(self.as_ptr(), &mut n, ptr::null_mut(), ptr::null_mut());
+            ffi::RSA_get0_key(self.as_ptr(), &mut n, ptr::null_mut(), ptr::null_mut());
             BigNumRef::from_ptr(n.cast_mut())
         }
     }
@@ -402,7 +402,7 @@ where
     pub fn e(&self) -> &BigNumRef {
         unsafe {
             let mut e = ptr::null();
-            RSA_get0_key(self.as_ptr(), ptr::null_mut(), &mut e, ptr::null_mut());
+            ffi::RSA_get0_key(self.as_ptr(), ptr::null_mut(), &mut e, ptr::null_mut());
             BigNumRef::from_ptr(e.cast_mut())
         }
     }
@@ -417,7 +417,12 @@ impl Rsa<Public> {
     pub fn from_public_components(n: BigNum, e: BigNum) -> Result<Rsa<Public>, ErrorStack> {
         unsafe {
             let rsa = cvt_p(ffi::RSA_new())?;
-            cvt(RSA_set0_key(rsa, n.as_ptr(), e.as_ptr(), ptr::null_mut()))?;
+            cvt(ffi::RSA_set0_key(
+                rsa,
+                n.as_ptr(),
+                e.as_ptr(),
+                ptr::null_mut(),
+            ))?;
             mem::forget((n, e));
             Ok(Rsa::from_ptr(rsa))
         }
@@ -475,7 +480,7 @@ impl RsaPrivateKeyBuilder {
     pub fn new(n: BigNum, e: BigNum, d: BigNum) -> Result<RsaPrivateKeyBuilder, ErrorStack> {
         unsafe {
             let rsa = cvt_p(ffi::RSA_new())?;
-            cvt(RSA_set0_key(rsa, n.as_ptr(), e.as_ptr(), d.as_ptr()))?;
+            cvt(ffi::RSA_set0_key(rsa, n.as_ptr(), e.as_ptr(), d.as_ptr()))?;
             mem::forget((n, e, d));
             Ok(RsaPrivateKeyBuilder {
                 rsa: Rsa::from_ptr(rsa),
@@ -489,7 +494,11 @@ impl RsaPrivateKeyBuilder {
     #[corresponds(RSA_set0_factors)]
     pub fn set_factors(self, p: BigNum, q: BigNum) -> Result<RsaPrivateKeyBuilder, ErrorStack> {
         unsafe {
-            cvt(RSA_set0_factors(self.rsa.as_ptr(), p.as_ptr(), q.as_ptr()))?;
+            cvt(ffi::RSA_set0_factors(
+                self.rsa.as_ptr(),
+                p.as_ptr(),
+                q.as_ptr(),
+            ))?;
             mem::forget((p, q));
         }
         Ok(self)
@@ -507,7 +516,7 @@ impl RsaPrivateKeyBuilder {
         iqmp: BigNum,
     ) -> Result<RsaPrivateKeyBuilder, ErrorStack> {
         unsafe {
-            cvt(RSA_set0_crt_params(
+            cvt(ffi::RSA_set0_crt_params(
                 self.rsa.as_ptr(),
                 dmp1.as_ptr(),
                 dmq1.as_ptr(),
@@ -607,11 +616,6 @@ impl<T> fmt::Debug for Rsa<T> {
         write!(f, "Rsa")
     }
 }
-
-use crate::ffi::{
-    RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_set0_crt_params, RSA_set0_factors,
-    RSA_set0_key,
-};
 
 #[cfg(test)]
 mod test {

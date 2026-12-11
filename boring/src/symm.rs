@@ -82,8 +82,6 @@ impl CipherCtx {
     /// Creates a new cipher context.
     #[corresponds(EVP_CIPHER_CTX_new)]
     pub fn new() -> Result<CipherCtx, ErrorStack> {
-        ffi::init();
-
         unsafe { cvt_p(ffi::EVP_CIPHER_CTX_new()).map(|p| CipherCtx::from_ptr(p)) }
     }
 }
@@ -98,8 +96,6 @@ impl CipherCtxRef {
         key: &[u8],
         iv: &CipherIv,
     ) -> Result<(), ErrorStack> {
-        ffi::init();
-
         if key.len() != cipher.key_len() {
             return Err(ErrorStack::internal_error_str("invalid key size"));
         }
@@ -125,8 +121,6 @@ impl CipherCtxRef {
         key: &[u8],
         iv: &CipherIv,
     ) -> Result<(), ErrorStack> {
-        ffi::init();
-
         if key.len() != cipher.key_len() {
             return Err(ErrorStack::internal_error_str("invalid key size"));
         }
@@ -285,7 +279,7 @@ impl Cipher {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn key_len(&self) -> usize {
-        unsafe { EVP_CIPHER_key_length(self.0) as usize }
+        unsafe { ffi::EVP_CIPHER_key_length(self.0) as usize }
     }
 
     /// Returns the length of the IV used with this cipher, or `None` if the
@@ -294,7 +288,7 @@ impl Cipher {
     #[must_use]
     pub fn iv_len(&self) -> Option<usize> {
         unsafe {
-            let len = EVP_CIPHER_iv_length(self.0) as usize;
+            let len = ffi::EVP_CIPHER_iv_length(self.0) as usize;
             if len == 0 {
                 None
             } else {
@@ -311,14 +305,13 @@ impl Cipher {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn block_size(&self) -> usize {
-        unsafe { EVP_CIPHER_block_size(self.0) as usize }
+        unsafe { ffi::EVP_CIPHER_block_size(self.0) as usize }
     }
 
     /// Returns the cipher's NID.
     #[corresponds(EVP_CIPHER_nid)]
     #[must_use]
     pub fn nid(&self) -> Nid {
-        ffi::init();
         let nid = unsafe { ffi::EVP_CIPHER_nid(self.as_ptr()) };
         Nid::from_raw(nid)
     }
@@ -408,8 +401,6 @@ impl Crypter {
         key: &[u8],
         iv: Option<&[u8]>,
     ) -> Result<Crypter, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let ctx = cvt_p(ffi::EVP_CIPHER_CTX_new())?;
             let crypter = Crypter { ctx };
@@ -766,8 +757,6 @@ pub fn decrypt_aead(
     out.truncate(count + rest);
     Ok(out)
 }
-
-use crate::ffi::{EVP_CIPHER_block_size, EVP_CIPHER_iv_length, EVP_CIPHER_key_length};
 
 #[cfg(test)]
 mod tests {

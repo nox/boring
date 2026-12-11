@@ -5,7 +5,6 @@ use std::slice;
 use crate::cvt_p;
 use crate::error::ErrorStack;
 use crate::ffi;
-use crate::ffi::BIO_new_mem_buf;
 use crate::try_int;
 
 pub struct MemBioSlice<'a>(*mut ffi::BIO, PhantomData<&'a [u8]>);
@@ -20,9 +19,12 @@ impl Drop for MemBioSlice<'_> {
 
 impl<'a> MemBioSlice<'a> {
     pub fn new(buf: &'a [u8]) -> Result<MemBioSlice<'a>, ErrorStack> {
-        ffi::init();
-
-        let bio = unsafe { cvt_p(BIO_new_mem_buf(buf.as_ptr().cast(), try_int(buf.len())?))? };
+        let bio = unsafe {
+            cvt_p(ffi::BIO_new_mem_buf(
+                buf.as_ptr().cast(),
+                try_int(buf.len())?,
+            ))?
+        };
 
         Ok(MemBioSlice(bio, PhantomData))
     }
@@ -44,8 +46,6 @@ impl Drop for MemBio {
 
 impl MemBio {
     pub fn new() -> Result<MemBio, ErrorStack> {
-        ffi::init();
-
         let bio = unsafe { cvt_p(ffi::BIO_new(ffi::BIO_s_mem()))? };
         Ok(MemBio(bio))
     }

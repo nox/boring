@@ -92,8 +92,6 @@ impl Pkcs12 {
     /// * `mac_iter` - `2048`
     #[must_use]
     pub fn builder() -> Pkcs12Builder {
-        ffi::init();
-
         Pkcs12Builder {
             nid_key: Nid::UNDEF,  //nid::PBE_WITHSHA1AND3_KEY_TRIPLEDES_CBC,
             nid_cert: Nid::UNDEF, //nid::PBE_WITHSHA1AND40BITRC2_CBC,

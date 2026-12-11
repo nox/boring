@@ -2597,7 +2597,7 @@ impl ToOwned for SslContextRef {
 
     fn to_owned(&self) -> Self::Owned {
         unsafe {
-            SSL_CTX_up_ref(self.as_ptr());
+            ffi::SSL_CTX_up_ref(self.as_ptr());
             SslContext::from_ptr(self.as_ptr())
         }
     }
@@ -2626,7 +2626,6 @@ impl SslContext {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }
@@ -3399,7 +3398,7 @@ impl ToOwned for SslSessionRef {
 
     fn to_owned(&self) -> SslSession {
         unsafe {
-            SSL_SESSION_up_ref(self.as_ptr());
+            ffi::SSL_SESSION_up_ref(self.as_ptr());
             SslSession(NonNull::new_unchecked(self.as_ptr()))
         }
     }
@@ -3471,7 +3470,7 @@ impl SslSessionRef {
     #[corresponds(SSL_SESSION_get_master_key)]
     #[must_use]
     pub fn master_key_len(&self) -> usize {
-        unsafe { SSL_SESSION_get_master_key(self.as_ptr(), ptr::null_mut(), 0) }
+        unsafe { ffi::SSL_SESSION_get_master_key(self.as_ptr(), ptr::null_mut(), 0) }
     }
 
     /// Copies the master key into the provided buffer.
@@ -3479,7 +3478,7 @@ impl SslSessionRef {
     /// Returns the number of bytes written, or the size of the master key if the buffer is empty.
     #[corresponds(SSL_SESSION_get_master_key)]
     pub fn master_key(&self, buf: &mut [u8]) -> usize {
-        unsafe { SSL_SESSION_get_master_key(self.as_ptr(), buf.as_mut_ptr(), buf.len()) }
+        unsafe { ffi::SSL_SESSION_get_master_key(self.as_ptr(), buf.as_mut_ptr(), buf.len()) }
     }
 
     /// Returns the time at which the session was established, in seconds since the Unix epoch.
@@ -3548,7 +3547,6 @@ impl Ssl {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_ssl_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }
@@ -4610,7 +4608,7 @@ impl SslRef {
     #[corresponds(SSL_is_server)]
     #[must_use]
     pub fn is_server(&self) -> bool {
-        unsafe { SSL_is_server(self.as_ptr()) != 0 }
+        unsafe { ffi::SSL_is_server(self.as_ptr()) != 0 }
     }
 
     /// Sets the extra data at the specified index.
@@ -5663,8 +5661,6 @@ pub trait CertificateCompressor: Send + Sync + 'static {
         Err(io::Error::other("not implemented"))
     }
 }
-
-use crate::ffi::{SSL_CTX_up_ref, SSL_SESSION_get_master_key, SSL_SESSION_up_ref, SSL_is_server};
 
 unsafe fn get_new_idx(f: ffi::CRYPTO_EX_free) -> c_int {
     unsafe { ffi::SSL_CTX_get_ex_new_index(0, ptr::null_mut(), ptr::null_mut(), None, f) }

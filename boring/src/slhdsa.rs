@@ -120,7 +120,6 @@ impl SlhDsaPrivateKey {
     /// Returns `(public_key, private_key)`.
     pub fn generate(algorithm: Algorithm) -> (SlhDsaPublicKey, SlhDsaPrivateKey) {
         unsafe {
-            ffi::init();
             match algorithm {
                 Algorithm::Sha2128s => {
                     let mut pub_bytes = [0u8; ffi::SLHDSA_SHA2_128S_PUBLIC_KEY_BYTES as usize];
@@ -161,7 +160,6 @@ impl SlhDsaPrivateKey {
     /// Deterministically generates a private key from a seed.
     pub fn from_seed(seed: &SlhDsaPrivateKeySeed) -> Self {
         unsafe {
-            ffi::init();
             match seed {
                 SlhDsaPrivateKeySeed::Sha2128s(seed) => {
                     let mut ignored_public_key =
@@ -234,7 +232,6 @@ impl SlhDsaPrivateKey {
     /// Returns the public key corresponding to this private key.
     pub fn public_key(&self) -> SlhDsaPublicKey {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PrivateKeyInner::Sha2128s(key) => {
                     let mut pub_bytes = [0u8; ffi::SLHDSA_SHA2_128S_PUBLIC_KEY_BYTES as usize];
@@ -260,7 +257,6 @@ impl SlhDsaPrivateKey {
     /// Signs `msg` and returns the signature bytes.
     pub fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, ErrorStack> {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PrivateKeyInner::Sha2128s(key) => {
                     let mut sig = vec![0u8; ffi::SLHDSA_SHA2_128S_SIGNATURE_BYTES as usize];
@@ -331,7 +327,6 @@ impl SlhDsaPublicKey {
     /// Verifies `signature` over `msg` using this public key.
     pub fn verify(&self, msg: &[u8], signature: &[u8]) -> Result<(), ErrorStack> {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PublicKeyInner::Sha2128s(key) => {
                     cvt(ffi::SLHDSA_SHA2_128S_verify(

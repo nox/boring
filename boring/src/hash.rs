@@ -8,7 +8,6 @@ use std::ptr;
 
 use crate::error::ErrorStack;
 use crate::ffi;
-use crate::ffi::{EVP_MD_CTX_free, EVP_MD_CTX_new};
 use crate::nid::Nid;
 use crate::try_int;
 use crate::{cvt, cvt_p};
@@ -159,9 +158,7 @@ unsafe impl Send for Hasher {}
 impl Hasher {
     /// Creates a new `Hasher` with the specified hash type.
     pub fn new(ty: MessageDigest) -> Result<Hasher, ErrorStack> {
-        ffi::init();
-
-        let ctx = unsafe { cvt_p(EVP_MD_CTX_new())? };
+        let ctx = unsafe { cvt_p(ffi::EVP_MD_CTX_new())? };
 
         let mut h = Hasher {
             ctx,
@@ -258,7 +255,7 @@ impl Write for Hasher {
 impl Clone for Hasher {
     fn clone(&self) -> Hasher {
         let ctx = unsafe {
-            let ctx = EVP_MD_CTX_new();
+            let ctx = ffi::EVP_MD_CTX_new();
             assert!(!ctx.is_null());
             let r = ffi::EVP_MD_CTX_copy_ex(ctx, self.ctx);
             assert_eq!(r, 1);
@@ -279,7 +276,7 @@ impl Drop for Hasher {
             if self.state != Finalized {
                 drop(self.finish());
             }
-            EVP_MD_CTX_free(self.ctx);
+            ffi::EVP_MD_CTX_free(self.ctx);
         }
     }
 }

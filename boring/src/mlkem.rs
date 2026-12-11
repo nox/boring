@@ -23,7 +23,6 @@ use crate::cbb::FixedCbb;
 use crate::cvt;
 use crate::error::ErrorStack;
 use crate::ffi;
-use crate::ffi::cbs_init;
 
 /// Private key seed size (64 bytes).
 pub const PRIVATE_KEY_SEED_BYTES: usize = ffi::MLKEM_SEED_BYTES as usize;
@@ -219,7 +218,6 @@ impl MlKem768PrivateKey {
     fn generate() -> Result<(Box<MlKem768PublicKey>, Box<MlKem768PrivateKey>), ErrorStack> {
         // SAFETY: all buffers are out parameters, correctly sized
         unsafe {
-            ffi::init();
             let mut bytes = [0; MlKem768PublicKey::PUBLIC_KEY_BYTES];
             let mut seed = [0; PRIVATE_KEY_SEED_BYTES];
             let mut expanded: MaybeUninit<ffi::MLKEM768_private_key> = MaybeUninit::uninit();
@@ -244,7 +242,6 @@ impl MlKem768PrivateKey {
     fn from_seed(seed: &MlKemPrivateKeySeed) -> Result<Self, ErrorStack> {
         // SAFETY: seed is 64 bytes, out parameter correctly sized
         unsafe {
-            ffi::init();
             let mut expanded: MaybeUninit<ffi::MLKEM768_private_key> = MaybeUninit::uninit();
             cvt(ffi::MLKEM768_private_key_from_seed(
                 expanded.as_mut_ptr(),
@@ -263,7 +260,6 @@ impl MlKem768PrivateKey {
     fn public_key(&self) -> Result<MlKem768PublicKey, ErrorStack> {
         // SAFETY: expanded key is valid, buffers correctly sized
         unsafe {
-            ffi::init();
             let mut parsed: MaybeUninit<ffi::MLKEM768_public_key> = MaybeUninit::uninit();
             ffi::MLKEM768_public_from_private(parsed.as_mut_ptr(), &self.expanded);
 
@@ -290,7 +286,6 @@ impl MlKem768PrivateKey {
     fn decapsulate(&self, ciphertext: &[u8; Self::CIPHERTEXT_BYTES]) -> MlKemSharedSecret {
         // SAFETY: expanded key is valid, ciphertext is correctly sized
         unsafe {
-            ffi::init();
             let mut shared_secret = [0u8; SHARED_SECRET_BYTES];
 
             ffi::MLKEM768_decap(
@@ -346,8 +341,7 @@ impl MlKem768PublicKey {
 
         // SAFETY: CBS correctly initialized, length already checked
         unsafe {
-            ffi::init();
-            let mut cbs = cbs_init(slice);
+            let mut cbs = ffi::cbs_init(slice);
             let mut parsed: MaybeUninit<ffi::MLKEM768_public_key> = MaybeUninit::uninit();
 
             cvt(ffi::MLKEM768_parse_public_key(
@@ -378,7 +372,6 @@ impl MlKem768PublicKey {
     ) {
         // SAFETY: buffers correctly sized, parsed key is valid
         unsafe {
-            ffi::init();
             let mut ciphertext = [0u8; MlKem768PrivateKey::CIPHERTEXT_BYTES];
             let mut shared_secret = [0u8; SHARED_SECRET_BYTES];
 
@@ -424,7 +417,6 @@ impl MlKem1024PrivateKey {
     fn generate() -> Result<(Box<MlKem1024PublicKey>, Box<MlKem1024PrivateKey>), ErrorStack> {
         // SAFETY: all buffers are out parameters, correctly sized
         unsafe {
-            ffi::init();
             let mut bytes = [0; MlKem1024PublicKey::PUBLIC_KEY_BYTES];
             let mut seed = [0; PRIVATE_KEY_SEED_BYTES];
             let mut expanded: MaybeUninit<ffi::MLKEM1024_private_key> = MaybeUninit::uninit();
@@ -449,7 +441,6 @@ impl MlKem1024PrivateKey {
     fn from_seed(seed: &MlKemPrivateKeySeed) -> Result<Self, ErrorStack> {
         // SAFETY: seed is 64 bytes, out parameter correctly sized
         unsafe {
-            ffi::init();
             let mut expanded: MaybeUninit<ffi::MLKEM1024_private_key> = MaybeUninit::uninit();
             cvt(ffi::MLKEM1024_private_key_from_seed(
                 expanded.as_mut_ptr(),
@@ -468,7 +459,6 @@ impl MlKem1024PrivateKey {
     fn public_key(&self) -> Result<MlKem1024PublicKey, ErrorStack> {
         // SAFETY: expanded key is valid, buffers correctly sized
         unsafe {
-            ffi::init();
             let mut parsed: MaybeUninit<ffi::MLKEM1024_public_key> = MaybeUninit::uninit();
             ffi::MLKEM1024_public_from_private(parsed.as_mut_ptr(), &self.expanded);
 
@@ -495,7 +485,6 @@ impl MlKem1024PrivateKey {
     fn decapsulate(&self, ciphertext: &[u8; Self::CIPHERTEXT_BYTES]) -> MlKemSharedSecret {
         // SAFETY: expanded key is valid, ciphertext is correctly sized
         unsafe {
-            ffi::init();
             let mut shared_secret = [0u8; SHARED_SECRET_BYTES];
 
             ffi::MLKEM1024_decap(
@@ -553,8 +542,7 @@ impl MlKem1024PublicKey {
 
         // SAFETY: CBS correctly initialized, length already checked
         unsafe {
-            ffi::init();
-            let mut cbs = cbs_init(slice);
+            let mut cbs = ffi::cbs_init(slice);
             let mut parsed: MaybeUninit<ffi::MLKEM1024_public_key> = MaybeUninit::uninit();
 
             cvt(ffi::MLKEM1024_parse_public_key(
@@ -585,7 +573,6 @@ impl MlKem1024PublicKey {
     ) {
         // SAFETY: buffers correctly sized, parsed key is valid
         unsafe {
-            ffi::init();
             let mut ciphertext = [0u8; MlKem1024PrivateKey::CIPHERTEXT_BYTES];
             let mut shared_secret = [0u8; SHARED_SECRET_BYTES];
 

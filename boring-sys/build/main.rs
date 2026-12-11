@@ -1,4 +1,5 @@
 use fslock::LockFile;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -6,11 +7,12 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::process::{Command, Output};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::config::Config;
 
 mod config;
+mod ffi_inventory;
 
 fn should_use_cmake_cross_compilation(config: &Config) -> bool {
     if config.host == config.target {
@@ -182,6 +184,31 @@ fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
     let src_path = get_boringssl_source_path(config);
     let mut boringssl_cmake = cmake::Config::new(src_path);
     boringssl_cmake.define("BUILD_TESTING", "OFF");
+    let definitions = config
+        .features
+        .ffi_inventory_features()
+        .into_iter()
+        .map(|feature| format!("-DBORING_SYS_FEATURE_{feature}=1"))
+        .collect::<Vec<_>>()
+        .join(";");
+    boringssl_cmake
+        .define(
+            "CMAKE_PROJECT_BoringSSL_INCLUDE",
+            config.manifest_dir.join("cmake/ffi-inventory.cmake"),
+        )
+        .define(
+            "BORING_SYS_FFI_INVENTORY_SOURCE",
+            config.manifest_dir.join("generated/ffi_inventory.c"),
+        )
+        .define(
+            "BORING_SYS_FFI_INVENTORY_INCLUDE",
+            get_include_path(config).expect("validated BoringSSL include path"),
+        )
+        .define(
+            "BORING_SYS_FFI_INVENTORY_REPORT",
+            config.out_dir.join("ffi_inventory_report.txt"),
+        )
+        .define("BORING_SYS_FFI_INVENTORY_DEFINITIONS", definitions);
 
     if config.env.cmake_toolchain_file_is_set {
         return boringssl_cmake;
@@ -575,6 +602,7 @@ fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
 
         cfg.build_target("ssl").build();
         let path = cfg.build_target("crypto").build();
+        emit_c_inventory_warnings(config);
         let build_dir = path.join("build");
         if build_dir.exists() {
             build_dir
@@ -582,6 +610,22 @@ fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
             path
         }
     })
+}
+
+fn emit_c_inventory_warnings(config: &Config) {
+    let report = config.out_dir.join("ffi_inventory_report.txt");
+    let Ok(report) = fs::read_to_string(&report) else {
+        println!("cargo:warning=boring-sys C FFI inventory: probe report was not generated");
+        return;
+    };
+    let mut lines = report.lines();
+    if lines.next() == Some("TRUE") {
+        return;
+    }
+    println!("cargo:warning=boring-sys C FFI inventory assertions failed");
+    for line in lines.filter(|line| !line.trim().is_empty()) {
+        println!("cargo:warning=boring-sys C FFI inventory: {line}");
+    }
 }
 
 fn get_cpp_runtime_lib(config: &Config) -> Option<String> {
@@ -727,12 +771,89 @@ fn get_include_path(config: &Config) -> Result<PathBuf, String> {
         .or_else(|_| check_include_path(src_path.join("src").join("include")))
 }
 
+#[derive(Debug)]
+struct InventoryCallbacks {
+    c_typedef_enums: Arc<Mutex<BTreeSet<String>>>,
+    renamed_types: BTreeMap<String, String>,
+}
+
+impl bindgen::callbacks::ParseCallbacks for InventoryCallbacks {
+    fn item_name(&self, item: bindgen::callbacks::ItemInfo<'_>) -> Option<String> {
+        (item.kind == bindgen::callbacks::ItemKind::Type)
+            .then(|| self.renamed_types.get(item.name).cloned())
+            .flatten()
+    }
+
+    fn enum_variant_name(
+        &self,
+        enum_name: Option<&str>,
+        _original_variant_name: &str,
+        _variant_value: bindgen::callbacks::EnumVariantValue,
+    ) -> Option<String> {
+        if let Some(enum_name) = enum_name {
+            if !enum_name.starts_with("enum ") && !enum_name.starts_with('(') {
+                self.c_typedef_enums
+                    .lock()
+                    .expect("inventory C typedef enum set is poisoned")
+                    .insert(enum_name.to_owned());
+            }
+        }
+        None
+    }
+}
+
 fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let include_path = get_include_path(config)?;
+    ffi_inventory::warn_api_version(&include_path)?;
+    let anonymous_enums = ffi_inventory::ANON_ENUMS
+        .iter()
+        .map(|(sentinel, name)| ((*sentinel).to_owned(), (*name).to_owned()))
+        .collect();
+    let c_typedef_enums = Arc::new(Mutex::new(BTreeSet::new()));
+    let first_pass = bindgen_builder(
+        config,
+        &include_path,
+        Arc::clone(&c_typedef_enums),
+        BTreeMap::new(),
+        BTreeSet::new(),
+    )?
+    .generate()?;
+    let first_pass_source = serialize_bindings(&first_pass)?;
+    let renamed_types = anonymous_enum_names(&first_pass_source, &anonymous_enums)?;
+    let emitted_c_typedef_enums = c_typedef_enums
+        .lock()
+        .map_err(|_| "inventory C typedef enum set is poisoned")?
+        .clone();
 
+    let bindings = bindgen_builder(
+        config,
+        &include_path,
+        Arc::clone(&c_typedef_enums),
+        renamed_types,
+        emitted_c_typedef_enums,
+    )?
+    .generate()?;
+    let source_code = serialize_bindings(&bindings)?;
+    ffi_inventory::validate_bindgen(config, &source_code)?;
+    let bindings_path = config.out_dir.join("bindings.rs");
+    fs::write(&bindings_path, source_code).map_err(|e| {
+        format!(
+            "Couldn't write bindings to {}: {e}",
+            bindings_path.display()
+        )
+    })?;
+    Ok(bindings_path)
+}
+
+fn bindgen_builder(
+    config: &Config,
+    include_path: &Path,
+    c_typedef_enums: Arc<Mutex<BTreeSet<String>>>,
+    renamed_types: BTreeMap<String, String>,
+    emitted_c_typedef_enums: BTreeSet<String>,
+) -> Result<bindgen::Builder, Box<dyn std::error::Error>> {
     let target_rust_version = bindgen::RustTarget::stable(77, 0)
         .map_err(|e| format!("bindgen does not recognize target rust version: {e}"))?;
-
     let mut builder = bindgen::Builder::default()
         .rust_target(target_rust_version) // bindgen MSRV is 1.70, so this is enough
         .derive_copy(true)
@@ -753,9 +874,28 @@ fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Err
         .prepend_enum_name(true)
         .allowlist_file(r".*[/\\]include[/\\]openssl[/\\].*") // Only include BoringSSL's own declarations, not transitive system headers
         .opaque_type("FILE")
+        .parse_callbacks(Box::new(InventoryCallbacks {
+            c_typedef_enums,
+            renamed_types,
+        }))
         .clang_args(get_extra_clang_args_for_bindgen(config))
         .clang_arg("-I")
         .clang_arg(include_path.display().to_string());
+
+    for name in emitted_c_typedef_enums {
+        builder = builder.raw_line(format!(
+            "const __BORING_SYS_C_TYPEDEF_ENUM_{name}: () = ();"
+        ));
+    }
+
+    builder = ffi_inventory::configure_bindgen(builder).header(
+        config
+            .manifest_dir
+            .join("generated")
+            .join("ffi_inventory.h")
+            .display()
+            .to_string(),
+    );
 
     if let Some(sysroot) = &config.env.sysroot {
         builder = builder
@@ -774,58 +914,6 @@ fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Err
         }
     }
 
-    let must_have_headers = [
-        "aes.h",
-        "asn1_mac.h",
-        "asn1t.h",
-        "blake2.h",
-        "blowfish.h",
-        "cast.h",
-        "chacha.h",
-        "cmac.h",
-        "cpu.h",
-        "curve25519.h",
-        "des.h",
-        "dtls1.h",
-        "err.h",
-        "hkdf.h",
-        "hpke.h",
-        "ossl_typ.h",
-        "pkcs12.h",
-        "poly1305.h",
-        "x509v3.h",
-    ];
-    let headers = [
-        "hmac.h",
-        "hrss.h",
-        "md4.h",
-        "md5.h",
-        "mldsa.h",
-        "mlkem.h",
-        "obj_mac.h",
-        "objects.h",
-        "opensslv.h",
-        "rand.h",
-        "rc4.h",
-        "ripemd.h",
-        "siphash.h",
-        "slhdsa.h",
-        "srtp.h",
-        "trust_token.h",
-    ];
-    for (i, header) in must_have_headers.into_iter().chain(headers).enumerate() {
-        let header_path = include_path.join("openssl").join(header);
-        if header_path.exists() {
-            builder = builder.header(header_path.to_str().unwrap());
-        } else {
-            let err = format!("'openssl/{header}' is missing from '{}'. The include path may be incorrect or contain an outdated version of OpenSSL/BoringSSL", include_path.display());
-            if i < must_have_headers.len() {
-                return Err(err.into());
-            }
-            println!("cargo::warning={err}");
-        }
-    }
-
     if config.target_os == "windows" {
         // BoringSSL only forward-declares `struct timeval` on Windows to avoid including the
         // macro-heavy Windows headers in its public headers. Include its definition after the
@@ -841,32 +929,72 @@ fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Err
             .allowlist_type("^timeval$");
     }
 
-    let bindings = builder.generate()?;
+    Ok(builder)
+}
+
+fn serialize_bindings(bindings: &bindgen::Bindings) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut source_code = Vec::new();
     bindings
         .write(Box::new(&mut source_code))
         .map_err(|e| format!("Couldn't serialize bindings: {e}"))?;
-    ensure_err_lib_enum_is_named(&mut source_code);
-    let bindings_path = config.out_dir.join("bindings.rs");
-    fs::write(&bindings_path, source_code).map_err(|e| {
-        format!(
-            "Couldn't write bindings to {}: {e}",
-            bindings_path.display()
-        )
-    })?;
-    Ok(bindings_path)
+    Ok(source_code)
 }
 
-/// err.h has anonymous `enum { ERR_LIB_NONE = 1 }`, which makes a dodgy `_bindgen_ty_1` name
-fn ensure_err_lib_enum_is_named(source_code: &mut Vec<u8>) {
-    let src = String::from_utf8_lossy(source_code);
-    let enum_type = src
-        .split_once("ERR_LIB_SSL:")
-        .and_then(|(_, def)| Some(def.split_once('=')?.0))
-        .unwrap_or("_bindgen_ty_1");
+fn anonymous_enum_names(
+    source_code: &[u8],
+    configured: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, String>, String> {
+    let source = std::str::from_utf8(source_code)
+        .map_err(|error| format!("bindgen output was not UTF-8: {error}"))?;
+    let file = syn::parse_file(source)
+        .map_err(|error| format!("could not parse first-pass bindgen output: {error}"))?;
+    let mut variants: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for item in file.items {
+        let syn::Item::Const(item) = item else {
+            continue;
+        };
+        let syn::Type::Path(owner) = *item.ty else {
+            continue;
+        };
+        let Some(owner) = owner.path.get_ident() else {
+            continue;
+        };
+        let owner = owner.to_string();
+        if !owner.starts_with("_bindgen_ty_") && !owner.contains("__bindgen_ty_") {
+            continue;
+        }
+        variants
+            .entry(owner)
+            .or_default()
+            .insert(item.ident.to_string());
+    }
 
-    source_code.extend_from_slice(
-        format!("\n/// Newtype for [`ERR_LIB_SSL`] constants\npub use {enum_type} as ErrLib;\n")
-            .as_bytes(),
-    );
+    let mut result = BTreeMap::new();
+    let mut found_sentinels = BTreeSet::new();
+    for (generated, variants) in variants {
+        let matches = configured
+            .iter()
+            .filter(|(sentinel, _)| variants.contains(*sentinel))
+            .collect::<Vec<_>>();
+        let [(sentinel, name)] = matches.as_slice() else {
+            return Err(format!(
+                "anonymous enum {generated} must match exactly one configured sentinel; matched {}",
+                matches.len()
+            ));
+        };
+        found_sentinels.insert((*sentinel).clone());
+        result.insert(generated, (*name).clone());
+    }
+    let missing = configured
+        .keys()
+        .filter(|sentinel| !found_sentinels.contains(*sentinel))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        return Err(format!(
+            "anonymous enum sentinels were not generated: {}",
+            missing.join(", ")
+        ));
+    }
+    Ok(result)
 }

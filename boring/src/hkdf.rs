@@ -41,7 +41,6 @@ impl HkdfSuite {
             buf: [0u8; ffi::EVP_MAX_MD_SIZE as usize],
             len: 0,
         };
-        ffi::init();
 
         // BoringSSL's native HKDF_extract API orders these arguments as
         // secret/IKM, then salt, unlike the RFC 5869 notation and this API.
@@ -77,8 +76,6 @@ impl HkdfSuite {
                 "HKDF PRK is shorter than the digest output",
             ));
         }
-
-        ffi::init();
 
         unsafe {
             cvt(ffi::HKDF_expand(

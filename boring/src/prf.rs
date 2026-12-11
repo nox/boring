@@ -40,8 +40,6 @@ pub fn tls1_prf(
     seed: &[u8],
 ) -> Result<(), ErrorStack> {
     unsafe {
-        ffi::init();
-
         cvt(ffi::internal::CRYPTO_tls1_prf(
             digest.as_ptr(),
             out.as_mut_ptr(),

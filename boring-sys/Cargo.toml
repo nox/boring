@@ -18,6 +18,7 @@ rust-version = { workspace = true }
 include = [
     "/*.md",
     "/*.toml",
+    "/*.yaml",
     "/LICENSE-MIT",
     "/cmake/*.cmake",
     "/deps/boringssl/**/*.[chS]",
@@ -40,6 +41,7 @@ include = [
     "/deps/boringssl/**/util/go_tests.txt",
     "/deps/boringssl/LICENSE",
     "/build/*",
+    "/generated/*",
     "/src",
     "/patches",
 ]
@@ -59,6 +61,16 @@ fips = []
 
 # Enables Raw public key API (https://datatracker.ietf.org/doc/html/rfc7250)
 rpk = []
+
+# Exposes the SSL credential APIs.
+credential = []
+
+# Exposes the TLS PRF API.
+prf = []
+
+# Exposes the ML-DSA and SLH-DSA APIs.
+mldsa = []
+slhdsa = []
 
 # Require mlkem.h
 mlkem = []
@@ -92,6 +104,8 @@ bindgen = { workspace = true }
 cmake = { workspace = true }
 fs_extra = { workspace = true }
 fslock = { workspace = true }
+quote = { workspace = true }
+syn = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "allow", check-cfg = ['cfg(const_fn)'] }

@@ -1,0 +1,62 @@
+# Headers parsed by bindgen and used to validate the inventory. Keep this list
+# broad enough to expose declarations retained for direct boring-sys users.
+expected_api_version: 44
+
+headers:
+  - aes.h
+  - asn1_mac.h
+  - asn1t.h
+  - blake2.h
+  - blowfish.h
+  - cast.h
+  - chacha.h
+  - cmac.h
+  - cpu.h
+  - curve25519.h
+  - des.h
+  - dtls1.h
+  - err.h
+  - hkdf.h
+  - hmac.h
+  - hpke.h
+  - hrss.h
+  - md4.h
+  - md5.h
+  - mldsa.h
+  - mlkem.h
+  - obj_mac.h
+  - objects.h
+  - opensslv.h
+  - ossl_typ.h
+  - pkcs12.h
+  - poly1305.h
+  - rand.h
+  - rc4.h
+  - ripemd.h
+  - sha.h
+  - siphash.h
+  - slhdsa.h
+  - srtp.h
+  - trust_token.h
+  - tls_prf.h
+  - x509v3.h
+
+platform_types:
+  BN_ULONG: pointer_width_uint
+  time_t: typedef
+  timeval: struct
+
+# Anonymous C enums are identified by a sentinel variant and assigned a stable
+# Rust name instead of bindgen's positional `_bindgen_ty_*` name.
+anon_enums:
+  ERR_LIB_NONE: ErrLib
+
+# Names that look like FFI references but are Rust helpers or associated items
+# rather than declarations in the generated bindings.
+ignore: [MAX]
+
+# Rust compatibility helpers which are not generated from BoringSSL headers.
+handwritten: [ERR_GET_LIB, ERR_GET_REASON, cbs_init, init]
+
+# Public bindings referenced outside boring/src.
+extra: [ERR_R_FATAL, SSL_use_second_keyshare]

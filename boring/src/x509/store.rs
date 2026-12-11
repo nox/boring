@@ -64,11 +64,7 @@ impl X509StoreBuilder {
     ///
     /// The store is initially empty.
     pub fn new() -> Result<X509StoreBuilder, ErrorStack> {
-        unsafe {
-            ffi::init();
-
-            cvt_p(ffi::X509_STORE_new()).map(|p| X509StoreBuilder::from_ptr(p))
-        }
+        unsafe { cvt_p(ffi::X509_STORE_new()).map(|p| X509StoreBuilder::from_ptr(p)) }
     }
 
     /// Constructs the `X509Store`.

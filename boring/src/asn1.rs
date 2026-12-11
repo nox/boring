@@ -64,8 +64,6 @@ foreign_type_and_impl_send_sync! {
 impl Asn1GeneralizedTime {
     #[corresponds(ASN1_GENERALIZEDTIME_new)]
     fn new() -> Result<Self, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let handle = cvt_p(ffi::ASN1_GENERALIZEDTIME_new())?;
             Ok(Self::from_ptr(handle))
@@ -327,8 +325,6 @@ impl fmt::Debug for Asn1TimeRef {
 impl Asn1Time {
     #[corresponds(ASN1_TIME_new)]
     fn new() -> Result<Asn1Time, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let handle = cvt_p(ffi::ASN1_TIME_new())?;
             Ok(Asn1Time::from_ptr(handle))
@@ -337,8 +333,6 @@ impl Asn1Time {
 
     #[corresponds(X509_gmtime_adj)]
     fn from_period(period: c_long) -> Result<Asn1Time, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let handle = cvt_p(ffi::X509_gmtime_adj(ptr::null_mut(), period))?;
             Ok(Asn1Time::from_ptr(handle))
@@ -354,8 +348,6 @@ impl Asn1Time {
     /// Creates a new time from the specified `time_t` value
     #[corresponds(ASN1_TIME_set)]
     pub fn from_unix(time: ffi::time_t) -> Result<Asn1Time, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let handle = cvt_p(ffi::ASN1_TIME_set(ptr::null_mut(), time))?;
             Ok(Asn1Time::from_ptr(handle))
@@ -744,8 +736,6 @@ impl str::FromStr for Asn1Object {
     /// Constructs an ASN.1 Object Identifier from a string representation of the OID.
     #[corresponds(OBJ_txt2obj)]
     fn from_str(txt: &str) -> Result<Asn1Object, ErrorStack> {
-        ffi::init();
-
         let txt = CString::new(txt).map_err(ErrorStack::internal_error)?;
         unsafe {
             let obj = cvt_p(ffi::OBJ_txt2obj(txt.as_ptr(), 0))?;

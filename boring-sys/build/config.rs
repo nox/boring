@@ -9,6 +9,7 @@ pub(crate) struct Config {
     pub(crate) host: String,
     pub(crate) target: String,
     pub(crate) target_arch: String,
+    pub(crate) target_pointer_width: String,
     pub(crate) target_os: String,
     pub(crate) unix: bool,
     pub(crate) target_env: String,
@@ -20,7 +21,12 @@ pub(crate) struct Config {
 
 pub(crate) struct Features {
     pub(crate) fips: bool,
+    pub(crate) credential: bool,
+    pub(crate) mldsa: bool,
+    pub(crate) mlkem: bool,
+    pub(crate) prf: bool,
     pub(crate) rpk: bool,
+    pub(crate) slhdsa: bool,
     pub(crate) underscore_wildcards: bool,
     pub(crate) allow_crl_extensions_bad_version: bool,
     pub(crate) relax_cert_validation: bool,
@@ -62,6 +68,7 @@ impl Config {
         let host = env::var("HOST").unwrap();
         let target = env::var("TARGET").unwrap();
         let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
+        let target_pointer_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH").unwrap();
         let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
         let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap();
         let target_abi = env::var("CARGO_CFG_TARGET_ABI").unwrap_or_default();
@@ -94,6 +101,7 @@ impl Config {
             host,
             target,
             target_arch,
+            target_pointer_width,
             target_os,
             unix,
             target_env,
@@ -147,7 +155,12 @@ impl Features {
     fn from_env() -> Self {
         Self {
             fips: env::var_os("CARGO_FEATURE_FIPS").is_some(),
+            credential: env::var_os("CARGO_FEATURE_CREDENTIAL").is_some(),
+            mldsa: env::var_os("CARGO_FEATURE_MLDSA").is_some(),
+            mlkem: env::var_os("CARGO_FEATURE_MLKEM").is_some(),
+            prf: env::var_os("CARGO_FEATURE_PRF").is_some(),
             rpk: env::var_os("CARGO_FEATURE_RPK").is_some(),
+            slhdsa: env::var_os("CARGO_FEATURE_SLHDSA").is_some(),
             underscore_wildcards: env::var_os("CARGO_FEATURE_UNDERSCORE_WILDCARDS").is_some(),
             allow_crl_extensions_bad_version: env::var_os(
                 "CARGO_FEATURE_ALLOW_CRL_EXTENSIONS_BAD_VERSION",
@@ -159,6 +172,35 @@ impl Features {
 
     pub(crate) fn is_fips_like(&self) -> bool {
         self.fips
+    }
+
+    pub(crate) fn ffi_inventory_features(&self) -> Vec<&'static str> {
+        let mut features = Vec::new();
+        if self.credential || self.rpk {
+            features.push("CREDENTIAL");
+        }
+        if self.fips {
+            features.push("FIPS");
+        }
+        if self.mldsa {
+            features.push("MLDSA");
+        }
+        if self.mlkem {
+            features.push("MLKEM");
+        }
+        if self.prf {
+            features.push("PRF");
+        }
+        if self.rpk {
+            features.push("RPK");
+        }
+        if self.slhdsa {
+            features.push("SLHDSA");
+        }
+        if self.underscore_wildcards {
+            features.push("UNDERSCORE_WILDCARDS");
+        }
+        features
     }
 }
 

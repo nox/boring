@@ -107,7 +107,7 @@ use std::ffi::{c_int, c_long, c_void};
 use std::num::NonZeroUsize;
 
 #[doc(inline)]
-pub use crate::ffi::init;
+pub use ffi::init;
 
 use crate::error::ErrorStack;
 

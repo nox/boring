@@ -28,6 +28,8 @@ jobs:
         run: rustup default stable && rustup component add rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
+      - name: Check generated FFI artifacts
+        run: cargo run -p boring-bindgen --bin generate-ffi-artifacts -- --check
 
   clippy:
     name: clippy
@@ -70,6 +72,8 @@ jobs:
           enableCrossOsArchive: true
       - name: Run clippy
         run: cargo clippy --all --all-targets --features rpk,prf,mlkem,mldsa,slhdsa
+      - name: Check FFI inventory
+        run: cargo run -p boring-bindgen --bin generate-ffi-inventory -- --check
       - name: Check docs
         run: cargo doc --no-deps -p boring -p boring-sys -p hyper-boring -p tokio-boring --features rpk,underscore-wildcards
         env:

@@ -10,12 +10,6 @@ use std::ops::{Deref, DerefMut, Index, IndexMut, Range};
 use crate::error::ErrorStack;
 use crate::{cvt_0, cvt_p};
 
-use crate::ffi::{
-    sk_free as OPENSSL_sk_free, sk_new_null as OPENSSL_sk_new_null, sk_num as OPENSSL_sk_num,
-    sk_pop as OPENSSL_sk_pop, sk_push as OPENSSL_sk_push, sk_value as OPENSSL_sk_value,
-    _STACK as OPENSSL_STACK,
-};
-
 /// Trait implemented by types which can be placed in a stack.
 ///
 /// It should not be implemented for any type outside of this crate.
@@ -46,7 +40,7 @@ impl<T: Stackable> Drop for Stack<T> {
     fn drop(&mut self) {
         unsafe {
             while self.pop().is_some() {}
-            OPENSSL_sk_free(self.0.cast());
+            ffi::sk_free(self.0.cast());
         }
     }
 }
@@ -54,8 +48,7 @@ impl<T: Stackable> Drop for Stack<T> {
 impl<T: Stackable> Stack<T> {
     pub fn new() -> Result<Stack<T>, ErrorStack> {
         unsafe {
-            ffi::init();
-            let ptr = cvt_p(OPENSSL_sk_new_null())?;
+            let ptr = cvt_p(ffi::sk_new_null())?;
             Ok(Stack(ptr.cast()))
         }
     }
@@ -130,7 +123,7 @@ impl<T: Stackable> Drop for IntoIter<T> {
     fn drop(&mut self) {
         unsafe {
             for _ in &mut *self {}
-            OPENSSL_sk_free(self.stack.cast());
+            ffi::sk_free(self.stack.cast());
         }
     }
 }
@@ -142,7 +135,7 @@ impl<T: Stackable> Iterator for IntoIter<T> {
         unsafe {
             self.idxs
                 .next()
-                .map(|i| T::from_ptr(OPENSSL_sk_value(self.stack.cast(), i).cast()))
+                .map(|i| T::from_ptr(ffi::sk_value(self.stack.cast(), i).cast()))
         }
     }
 
@@ -156,7 +149,7 @@ impl<T: Stackable> DoubleEndedIterator for IntoIter<T> {
         unsafe {
             self.idxs
                 .next_back()
-                .map(|i| T::from_ptr(OPENSSL_sk_value(self.stack.cast(), i).cast()))
+                .map(|i| T::from_ptr(ffi::sk_value(self.stack.cast(), i).cast()))
         }
     }
 }
@@ -173,14 +166,14 @@ unsafe impl<T: Stackable> ForeignTypeRef for StackRef<T> {
 }
 
 impl<T: Stackable> StackRef<T> {
-    fn as_stack(&self) -> *mut OPENSSL_STACK {
+    fn as_stack(&self) -> *mut ffi::_STACK {
         self.as_ptr().cast()
     }
 
     /// Returns the number of items in the stack.
     #[must_use]
     pub fn len(&self) -> usize {
-        unsafe { OPENSSL_sk_num(self.as_stack()) }
+        unsafe { ffi::sk_num(self.as_stack()) }
     }
 
     /// Determines if the stack is empty.
@@ -232,7 +225,7 @@ impl<T: Stackable> StackRef<T> {
     /// Pushes a value onto the top of the stack.
     pub fn push(&mut self, data: T) -> Result<(), ErrorStack> {
         unsafe {
-            cvt_0(OPENSSL_sk_push(self.as_stack(), data.as_ptr().cast()))?;
+            cvt_0(ffi::sk_push(self.as_stack(), data.as_ptr().cast()))?;
             mem::forget(data);
             Ok(())
         }
@@ -241,7 +234,7 @@ impl<T: Stackable> StackRef<T> {
     /// Removes the last element from the stack and returns it.
     pub fn pop(&mut self) -> Option<T> {
         unsafe {
-            let ptr = OPENSSL_sk_pop(self.as_stack());
+            let ptr = ffi::sk_pop(self.as_stack());
             if ptr.is_null() {
                 None
             } else {
@@ -251,7 +244,7 @@ impl<T: Stackable> StackRef<T> {
     }
 
     unsafe fn _get(&self, idx: usize) -> *mut T::CType {
-        unsafe { OPENSSL_sk_value(self.as_stack(), idx).cast() }
+        unsafe { ffi::sk_value(self.as_stack(), idx).cast() }
     }
 }
 
@@ -331,7 +324,7 @@ impl<'a, T: Stackable> Iterator for Iter<'a, T> {
         unsafe {
             self.idxs
                 .next()
-                .map(|i| T::Ref::from_ptr(OPENSSL_sk_value(self.stack.as_stack(), i).cast()))
+                .map(|i| T::Ref::from_ptr(ffi::sk_value(self.stack.as_stack(), i).cast()))
         }
     }
 
@@ -345,7 +338,7 @@ impl<'a, T: Stackable> DoubleEndedIterator for Iter<'a, T> {
         unsafe {
             self.idxs
                 .next_back()
-                .map(|i| T::Ref::from_ptr(OPENSSL_sk_value(self.stack.as_stack(), i).cast()))
+                .map(|i| T::Ref::from_ptr(ffi::sk_value(self.stack.as_stack(), i).cast()))
         }
     }
 }
@@ -365,7 +358,7 @@ impl<'a, T: Stackable> Iterator for IterMut<'a, T> {
         unsafe {
             self.idxs
                 .next()
-                .map(|i| T::Ref::from_ptr_mut(OPENSSL_sk_value(self.stack.as_stack(), i).cast()))
+                .map(|i| T::Ref::from_ptr_mut(ffi::sk_value(self.stack.as_stack(), i).cast()))
         }
     }
 
@@ -379,7 +372,7 @@ impl<'a, T: Stackable> DoubleEndedIterator for IterMut<'a, T> {
         unsafe {
             self.idxs
                 .next_back()
-                .map(|i| T::Ref::from_ptr_mut(OPENSSL_sk_value(self.stack.as_stack(), i).cast()))
+                .map(|i| T::Ref::from_ptr_mut(ffi::sk_value(self.stack.as_stack(), i).cast()))
         }
     }
 }
