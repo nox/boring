@@ -79,10 +79,7 @@ impl X509StoreContext {
     /// Creates a new `X509StoreContext` instance.
     #[corresponds(X509_STORE_CTX_new)]
     pub fn new() -> Result<X509StoreContext, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_STORE_CTX_new()).map(|p| X509StoreContext::from_ptr(p))
-        }
+        unsafe { cvt_p(ffi::X509_STORE_CTX_new()).map(|p| X509StoreContext::from_ptr(p)) }
     }
 
     /// Returns a new extra data index.
@@ -95,7 +92,6 @@ impl X509StoreContext {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_x509_store_ctx_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }
@@ -386,10 +382,7 @@ impl X509Builder {
     /// Creates a new builder.
     #[corresponds(X509_new)]
     pub fn new() -> Result<X509Builder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_new()).map(|p| X509Builder(X509::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_new()).map(|p| X509Builder(X509::from_ptr(p))) }
     }
 
     /// Sets the notAfter constraint on the certificate.
@@ -855,7 +848,6 @@ impl X509 {
     #[corresponds(PEM_read_bio_X509)]
     pub fn stack_from_pem(pem: &[u8]) -> Result<Vec<X509>, ErrorStack> {
         unsafe {
-            ffi::init();
             let bio = MemBioSlice::new(pem)?;
 
             let mut certs = vec![];
@@ -971,7 +963,6 @@ impl X509Extension {
         let value = CString::new(value).map_err(ErrorStack::internal_error)?;
         let mut ctx;
         unsafe {
-            ffi::init();
             let conf = conf.map_or(ptr::null_mut(), ConfRef::as_ptr);
             let context_ptr = match context {
                 Some(c) => c.as_ptr(),
@@ -1016,7 +1007,6 @@ impl X509Extension {
         let value = CString::new(value).map_err(ErrorStack::internal_error)?;
         let mut ctx;
         unsafe {
-            ffi::init();
             let conf = conf.map_or(ptr::null_mut(), ConfRef::as_ptr);
             let context_ptr = match context {
                 Some(c) => c.as_ptr(),
@@ -1047,7 +1037,6 @@ impl X509Extension {
         critical: bool,
         value: *mut c_void,
     ) -> Result<X509Extension, ErrorStack> {
-        ffi::init();
         unsafe {
             cvt_p(ffi::X509V3_EXT_i2d(nid.as_raw(), critical as _, value))
                 .map(|p| X509Extension::from_ptr(p))
@@ -1069,10 +1058,7 @@ pub struct X509NameBuilder(X509Name);
 impl X509NameBuilder {
     /// Creates a new builder.
     pub fn new() -> Result<X509NameBuilder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_NAME_new()).map(|p| X509NameBuilder(X509Name::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_NAME_new()).map(|p| X509NameBuilder(X509Name::from_ptr(p))) }
     }
 
     /// Add a field entry by str.
@@ -1340,10 +1326,7 @@ impl X509ReqBuilder {
     /// Returns a builder for a certificate request.
     #[corresponds(X509_REQ_new)]
     pub fn new() -> Result<X509ReqBuilder, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_REQ_new()).map(|p| X509ReqBuilder(X509Req::from_ptr(p)))
-        }
+        unsafe { cvt_p(ffi::X509_REQ_new()).map(|p| X509ReqBuilder(X509Req::from_ptr(p))) }
     }
 
     /// Set the numerical value of the version field.
@@ -1583,8 +1566,6 @@ impl X509VerifyError {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn error_string(&self) -> &'static str {
-        ffi::init();
-
         unsafe {
             let s = ffi::X509_verify_cert_error_string(c_long::from(self.0));
             CStr::from_ptr(s).to_str().unwrap_or_default()
@@ -1686,7 +1667,6 @@ impl GeneralName {
         asn1_type: Asn1Type,
         value: &[u8],
     ) -> Result<GeneralName, ErrorStack> {
-        ffi::init();
         unsafe {
             let gn = GeneralName::from_ptr(cvt_p(ffi::GENERAL_NAME_new())?);
             (*gn.as_ptr()).type_ = type_;
@@ -1724,7 +1704,6 @@ impl GeneralName {
 
     pub(crate) fn new_rid(oid: Asn1Object) -> Result<GeneralName, ErrorStack> {
         unsafe {
-            ffi::init();
             let gn = cvt_p(ffi::GENERAL_NAME_new())?;
             (*gn).type_ = ffi::GEN_RID;
             (*gn).d.registeredID = oid.into_ptr();

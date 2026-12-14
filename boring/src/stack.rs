@@ -48,7 +48,6 @@ impl<T: Stackable> Drop for Stack<T> {
 impl<T: Stackable> Stack<T> {
     pub fn new() -> Result<Stack<T>, ErrorStack> {
         unsafe {
-            ffi::init();
             let ptr = cvt_p(ffi::sk_new_null())?;
             Ok(Stack(ptr.cast()))
         }

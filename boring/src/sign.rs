@@ -124,8 +124,6 @@ impl<'a> Signer<'a> {
         T: HasPrivate,
     {
         unsafe {
-            ffi::init();
-
             let ctx = cvt_p(ffi::EVP_MD_CTX_new())?;
             let mut pctx: *mut ffi::EVP_PKEY_CTX = ptr::null_mut();
             let r = ffi::EVP_DigestSignInit(
@@ -367,8 +365,6 @@ impl<'a> Verifier<'a> {
         T: HasPublic,
     {
         unsafe {
-            ffi::init();
-
             let ctx = cvt_p(ffi::EVP_MD_CTX_new())?;
             let mut pctx: *mut ffi::EVP_PKEY_CTX = ptr::null_mut();
             let r = ffi::EVP_DigestVerifyInit(

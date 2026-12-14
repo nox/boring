@@ -158,8 +158,6 @@ unsafe impl Send for Hasher {}
 impl Hasher {
     /// Creates a new `Hasher` with the specified hash type.
     pub fn new(ty: MessageDigest) -> Result<Hasher, ErrorStack> {
-        ffi::init();
-
         let ctx = unsafe { cvt_p(ffi::EVP_MD_CTX_new())? };
 
         let mut h = Hasher {

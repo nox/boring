@@ -82,8 +82,6 @@ impl CipherCtx {
     /// Creates a new cipher context.
     #[corresponds(EVP_CIPHER_CTX_new)]
     pub fn new() -> Result<CipherCtx, ErrorStack> {
-        ffi::init();
-
         unsafe { cvt_p(ffi::EVP_CIPHER_CTX_new()).map(|p| CipherCtx::from_ptr(p)) }
     }
 }
@@ -98,8 +96,6 @@ impl CipherCtxRef {
         key: &[u8],
         iv: &CipherIv,
     ) -> Result<(), ErrorStack> {
-        ffi::init();
-
         if key.len() != cipher.key_len() {
             return Err(ErrorStack::internal_error_str("invalid key size"));
         }
@@ -125,8 +121,6 @@ impl CipherCtxRef {
         key: &[u8],
         iv: &CipherIv,
     ) -> Result<(), ErrorStack> {
-        ffi::init();
-
         if key.len() != cipher.key_len() {
             return Err(ErrorStack::internal_error_str("invalid key size"));
         }
@@ -318,7 +312,6 @@ impl Cipher {
     #[corresponds(EVP_CIPHER_nid)]
     #[must_use]
     pub fn nid(&self) -> Nid {
-        ffi::init();
         let nid = unsafe { ffi::EVP_CIPHER_nid(self.as_ptr()) };
         Nid::from_raw(nid)
     }
@@ -408,8 +401,6 @@ impl Crypter {
         key: &[u8],
         iv: Option<&[u8]>,
     ) -> Result<Crypter, ErrorStack> {
-        ffi::init();
-
         unsafe {
             let ctx = cvt_p(ffi::EVP_CIPHER_CTX_new())?;
             let crypter = Crypter { ctx };

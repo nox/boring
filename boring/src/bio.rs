@@ -19,8 +19,6 @@ impl Drop for MemBioSlice<'_> {
 
 impl<'a> MemBioSlice<'a> {
     pub fn new(buf: &'a [u8]) -> Result<MemBioSlice<'a>, ErrorStack> {
-        ffi::init();
-
         let bio = unsafe {
             cvt_p(ffi::BIO_new_mem_buf(
                 buf.as_ptr().cast(),
@@ -48,8 +46,6 @@ impl Drop for MemBio {
 
 impl MemBio {
     pub fn new() -> Result<MemBio, ErrorStack> {
-        ffi::init();
-
         let bio = unsafe { cvt_p(ffi::BIO_new(ffi::BIO_s_mem()))? };
         Ok(MemBio(bio))
     }

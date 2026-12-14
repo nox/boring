@@ -104,7 +104,6 @@ impl X509RevokedBuilder {
         revocation_date: &Asn1TimeRef,
     ) -> Result<Self, ErrorStack> {
         unsafe {
-            ffi::init();
             let revoked = X509Revoked::from_ptr(cvt_p(ffi::X509_REVOKED_new())?);
             cvt(ffi::X509_REVOKED_set_serialNumber(
                 revoked.as_ptr(),
@@ -359,10 +358,7 @@ impl X509CrlBuilder {
     /// Creates a new builder.
     #[corresponds(X509_CRL_new)]
     pub fn new() -> Result<Self, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::X509_CRL_new()).map(|crl| Self(X509Crl::from_ptr(crl)))
-        }
+        unsafe { cvt_p(ffi::X509_CRL_new()).map(|crl| Self(X509Crl::from_ptr(crl))) }
     }
 
     /// Appends an extension to the CRL.

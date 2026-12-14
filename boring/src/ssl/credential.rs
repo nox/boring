@@ -55,7 +55,6 @@ impl SslCredential {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_ssl_credential_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }

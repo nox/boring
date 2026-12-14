@@ -2626,7 +2626,6 @@ impl SslContext {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }
@@ -3548,7 +3547,6 @@ impl Ssl {
         T: 'static + Sync + Send,
     {
         unsafe {
-            ffi::init();
             let idx = cvt_n(get_new_ssl_idx(Some(free_data_box::<T>)))?;
             Ok(Index::from_raw(idx))
         }

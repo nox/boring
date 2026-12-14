@@ -15,7 +15,6 @@ impl HpkeKey {
     /// `EVP_hpke_x25519_hkdf_sha256` KEM algorithm.
     pub fn dhkem_p256_sha256(pkey: &[u8]) -> Result<HpkeKey, ErrorStack> {
         unsafe {
-            ffi::init();
             let hpke = cvt_p(ffi::EVP_HPKE_KEY_new()).map(|p| HpkeKey::from_ptr(p))?;
 
             cvt_0i(ffi::EVP_HPKE_KEY_init(

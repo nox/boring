@@ -71,10 +71,7 @@ impl BigNumContext {
     /// Returns a new `BigNumContext`.
     #[corresponds(BN_CTX_new)]
     pub fn new() -> Result<BigNumContext, ErrorStack> {
-        unsafe {
-            ffi::init();
-            cvt_p(ffi::BN_CTX_new()).map(|p| BigNumContext::from_ptr(p))
-        }
+        unsafe { cvt_p(ffi::BN_CTX_new()).map(|p| BigNumContext::from_ptr(p)) }
     }
 }
 
@@ -847,7 +844,6 @@ impl BigNum {
     #[corresponds(BN_new)]
     pub fn new() -> Result<BigNum, ErrorStack> {
         unsafe {
-            ffi::init();
             let v = cvt_p(ffi::BN_new())?;
             Ok(BigNum::from_ptr(v))
         }
@@ -896,7 +892,6 @@ impl BigNum {
     #[corresponds(BN_bin2bn)]
     pub fn from_slice(n: &[u8]) -> Result<BigNum, ErrorStack> {
         unsafe {
-            ffi::init();
             assert!(n.len() <= c_int::MAX as usize);
             cvt_p(ffi::BN_bin2bn(n.as_ptr(), n.len(), ptr::null_mut())).map(|p| BigNum::from_ptr(p))
         }

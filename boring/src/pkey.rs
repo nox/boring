@@ -411,8 +411,6 @@ impl PKey<Private> {
     #[corresponds(EVP_PKEY_keygen)]
     pub fn generate(id: Id) -> Result<PKey<Private>, ErrorStack> {
         unsafe {
-            ffi::init();
-
             let ctx = cvt_p(ffi::EVP_PKEY_CTX_new_id(id.as_raw(), ptr::null_mut()))?;
 
             let result = (|| {
@@ -465,7 +463,6 @@ impl PKey<Private> {
     /// This method is mainly for interoperability reasons. Encrypted keyfiles should be preferred.
     pub fn private_key_from_pkcs8(der: &[u8]) -> Result<PKey<Private>, ErrorStack> {
         unsafe {
-            ffi::init();
             let len = der.len().min(c_long::MAX as usize) as c_long;
             let p8inf = cvt_p(ffi::d2i_PKCS8_PRIV_KEY_INFO(
                 ptr::null_mut(),
@@ -491,7 +488,6 @@ impl PKey<Private> {
         F: FnOnce(&mut [u8]) -> Result<usize, ErrorStack>,
     {
         unsafe {
-            ffi::init();
             let mut cb = CallbackState::new(callback);
             let bio = MemBioSlice::new(der)?;
             cvt_p(ffi::d2i_PKCS8PrivateKey_bio(
@@ -515,7 +511,6 @@ impl PKey<Private> {
         passphrase: &[u8],
     ) -> Result<PKey<Private>, ErrorStack> {
         unsafe {
-            ffi::init();
             let bio = MemBioSlice::new(der)?;
             let passphrase = CString::new(passphrase).map_err(ErrorStack::internal_error)?;
             cvt_p(ffi::d2i_PKCS8PrivateKey_bio(

@@ -154,8 +154,6 @@ impl Error {
     #[corresponds(ERR_get_error_line_data)]
     pub fn get() -> Option<Error> {
         unsafe {
-            ffi::init();
-
             let mut file = ptr::null();
             let mut line = 0;
             let mut data = ptr::null();

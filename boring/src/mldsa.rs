@@ -118,7 +118,6 @@ impl MlDsaPrivateKey {
     /// Returns `(public_key, private_key)`.
     pub fn generate(algorithm: Algorithm) -> Result<(MlDsaPublicKey, MlDsaPrivateKey), ErrorStack> {
         unsafe {
-            ffi::init();
             match algorithm {
                 Algorithm::MlDsa44 => {
                     let mut pub_bytes = [0u8; ffi::MLDSA44_PUBLIC_KEY_BYTES as usize];
@@ -181,7 +180,6 @@ impl MlDsaPrivateKey {
     /// Regenerates a private key from a seed value.
     pub fn from_seed(algorithm: Algorithm, seed: &MlDsaPrivateKeySeed) -> Result<Self, ErrorStack> {
         unsafe {
-            ffi::init();
             match algorithm {
                 Algorithm::MlDsa44 => {
                     let mut priv_key: MaybeUninit<ffi::MLDSA44_private_key> = MaybeUninit::uninit();
@@ -236,7 +234,6 @@ impl MlDsaPrivateKey {
     /// Returns the public key corresponding to this private key.
     pub fn public_key(&self) -> Result<MlDsaPublicKey, ErrorStack> {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PrivateKeyInner::MlDsa44(key) => {
                     let mut pub_key: MaybeUninit<ffi::MLDSA44_public_key> = MaybeUninit::uninit();
@@ -275,7 +272,6 @@ impl MlDsaPrivateKey {
     /// Signs `msg` and returns the signature bytes.
     pub fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, ErrorStack> {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PrivateKeyInner::MlDsa44(key) => {
                     let mut sig = vec![0u8; ffi::MLDSA44_SIGNATURE_BYTES as usize];
@@ -324,8 +320,6 @@ impl MlDsaPublicKey {
         algorithm: Algorithm,
         serialized_public_key: &[u8],
     ) -> Result<Self, ErrorStack> {
-        ffi::init();
-
         if serialized_public_key.len() != algorithm.public_key_bytes() {
             return Err(ErrorStack::internal_error_str("invalid public key length"));
         }
@@ -381,7 +375,6 @@ impl MlDsaPublicKey {
     /// Returns the serialized form of this public key.
     pub fn to_bytes(&self) -> Result<Vec<u8>, ErrorStack> {
         unsafe {
-            ffi::init();
             let public_key_bytes = self.algorithm().public_key_bytes();
             let mut bytes = Vec::with_capacity(public_key_bytes);
             let written = {
@@ -421,7 +414,6 @@ impl MlDsaPublicKey {
     /// Verifies `signature` over `msg` using this public key.
     pub fn verify(&self, msg: &[u8], signature: &[u8]) -> Result<(), ErrorStack> {
         unsafe {
-            ffi::init();
             match &self.inner {
                 PublicKeyInner::MlDsa44(key) => {
                     cvt(ffi::MLDSA44_verify(

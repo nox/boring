@@ -263,8 +263,6 @@ impl AeadCtx {
     /// `tag_len` controls the default tag length used by the context.
     #[corresponds(EVP_AEAD_CTX_new)]
     pub fn new(algorithm: &Algorithm, key: &[u8], tag_len: usize) -> Result<Self, ErrorStack> {
-        ffi::init();
-
         if key.len() != algorithm.key_length() {
             return Err(ErrorStack::internal_error_str("invalid key size"));
         }

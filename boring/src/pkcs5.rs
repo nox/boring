@@ -42,8 +42,6 @@ pub fn bytes_to_key(
             None => ptr::null(),
         };
 
-        ffi::init();
-
         let mut iv = cipher.iv_len().map(|l| vec![0; l]);
 
         let cipher = cipher.as_ptr();
@@ -90,8 +88,6 @@ pub fn pbkdf2_hmac(
     key: &mut [u8],
 ) -> Result<(), ErrorStack> {
     unsafe {
-        ffi::init();
-
         cvt(ffi::PKCS5_PBKDF2_HMAC(
             pass.as_ptr().cast(),
             pass.len(),
@@ -116,7 +112,6 @@ pub fn scrypt(
     key: &mut [u8],
 ) -> Result<(), ErrorStack> {
     unsafe {
-        ffi::init();
         cvt(ffi::EVP_PBE_scrypt(
             pass.as_ptr().cast(),
             pass.len(),
