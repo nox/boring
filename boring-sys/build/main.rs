@@ -12,6 +12,8 @@ use crate::config::Config;
 
 mod config;
 
+include!("../generated/ffi_items_optional_headers.rs");
+
 fn should_use_cmake_cross_compilation(config: &Config) -> bool {
     if config.host == config.target {
         return false;
@@ -182,6 +184,31 @@ fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
     let src_path = get_boringssl_source_path(config);
     let mut boringssl_cmake = cmake::Config::new(src_path);
     boringssl_cmake.define("BUILD_TESTING", "OFF");
+    let definitions = config
+        .features
+        .ffi_items_features()
+        .into_iter()
+        .map(|feature| format!("-DBORING_SYS_FEATURE_{feature}=1"))
+        .collect::<Vec<_>>()
+        .join(";");
+    boringssl_cmake
+        .define(
+            "CMAKE_PROJECT_BoringSSL_INCLUDE",
+            config.manifest_dir.join("cmake/ffi-items.cmake"),
+        )
+        .define(
+            "BORING_SYS_FFI_ITEMS_SOURCE",
+            config.manifest_dir.join("generated/ffi_items.c"),
+        )
+        .define(
+            "BORING_SYS_FFI_ITEMS_INCLUDE",
+            get_include_path(config).expect("validated BoringSSL include path"),
+        )
+        .define(
+            "BORING_SYS_FFI_ITEMS_REPORT",
+            config.out_dir.join("ffi_items_report.txt"),
+        )
+        .define("BORING_SYS_FFI_ITEMS_DEFINITIONS", definitions);
 
     if config.env.cmake_toolchain_file_is_set {
         return boringssl_cmake;
@@ -575,6 +602,7 @@ fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
 
         cfg.build_target("ssl").build();
         let path = cfg.build_target("crypto").build();
+        emit_c_items_warnings(config);
         let build_dir = path.join("build");
         if build_dir.exists() {
             build_dir
@@ -582,6 +610,22 @@ fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
             path
         }
     })
+}
+
+fn emit_c_items_warnings(config: &Config) {
+    let report = config.out_dir.join("ffi_items_report.txt");
+    let Ok(report) = fs::read_to_string(&report) else {
+        println!("cargo:warning=boring-sys C FFI items: probe report was not generated");
+        return;
+    };
+    let mut lines = report.lines();
+    if lines.next() == Some("TRUE") {
+        return;
+    }
+    println!("cargo:warning=boring-sys C FFI items assertions failed");
+    for line in lines.filter(|line| !line.trim().is_empty()) {
+        println!("cargo:warning=boring-sys C FFI items: {line}");
+    }
 }
 
 fn get_cpp_runtime_lib(config: &Config) -> Option<String> {
@@ -652,6 +696,16 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    for path in [
+        "cmake/ffi-items.cmake",
+        "build/ffi-items-macros.h",
+        "generated/ffi_items.c",
+        "generated/ffi_items.h",
+        "generated/ffi_items_assertions.h",
+        "generated/ffi_items_optional_headers.rs",
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+    }
     let config = Config::from_env()?;
     ensure_patches_applied(&config)?;
     if !config.env.docs_rs && !config.env.no_link {
@@ -729,10 +783,8 @@ fn get_include_path(config: &Config) -> Result<PathBuf, String> {
 
 fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let include_path = get_include_path(config)?;
-
     let target_rust_version = bindgen::RustTarget::stable(77, 0)
         .map_err(|e| format!("bindgen does not recognize target rust version: {e}"))?;
-
     let mut builder = bindgen::Builder::default()
         .rust_target(target_rust_version) // bindgen MSRV is 1.70, so this is enough
         .derive_copy(true)
@@ -748,7 +800,7 @@ fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Err
         .generate_comments(true)
         .fit_macro_constants(false)
         .size_t_is_usize(true)
-        .layout_tests(config.env.debug.is_some())
+        .layout_tests(true)
         .merge_extern_blocks(true)
         .prepend_enum_name(true)
         .allowlist_file(r".*[/\\]include[/\\]openssl[/\\].*") // Only include BoringSSL's own declarations, not transitive system headers
@@ -774,54 +826,20 @@ fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Err
         }
     }
 
-    let must_have_headers = [
-        "aes.h",
-        "asn1_mac.h",
-        "asn1t.h",
-        "blake2.h",
-        "blowfish.h",
-        "cast.h",
-        "chacha.h",
-        "cmac.h",
-        "cpu.h",
-        "curve25519.h",
-        "des.h",
-        "dtls1.h",
-        "err.h",
-        "hkdf.h",
-        "hpke.h",
-        "ossl_typ.h",
-        "pkcs12.h",
-        "poly1305.h",
-        "x509v3.h",
-    ];
-    let headers = [
-        "hmac.h",
-        "hrss.h",
-        "md4.h",
-        "md5.h",
-        "mldsa.h",
-        "mlkem.h",
-        "obj_mac.h",
-        "objects.h",
-        "opensslv.h",
-        "rand.h",
-        "rc4.h",
-        "ripemd.h",
-        "siphash.h",
-        "slhdsa.h",
-        "srtp.h",
-        "trust_token.h",
-    ];
-    for (i, header) in must_have_headers.into_iter().chain(headers).enumerate() {
+    builder = builder.header(
+        config
+            .manifest_dir
+            .join("generated")
+            .join("ffi_items.h")
+            .display()
+            .to_string(),
+    );
+    for header in OPTIONAL_HEADERS {
         let header_path = include_path.join("openssl").join(header);
         if header_path.exists() {
             builder = builder.header(header_path.to_str().unwrap());
         } else {
             let err = format!("'openssl/{header}' is missing from '{}'. The include path may be incorrect or contain an outdated version of OpenSSL/BoringSSL", include_path.display());
-            if i < must_have_headers.len() {
-                return Err(err.into());
-            }
             println!("cargo::warning={err}");
         }
     }

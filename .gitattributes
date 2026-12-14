@@ -1,1 +1,8 @@
 *.toml text eol=lf
+
+# This broad snapshot may be limited to the FFI surface actually used by
+# `boring` in a future major version. It is marked as generated only because
+# its current size makes human review impractical.
+boring-bindgen/src/ffi_items.rs linguist-generated=true
+
+boring-sys/generated/** linguist-generated=true

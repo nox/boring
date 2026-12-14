@@ -40,6 +40,7 @@ include = [
     "/deps/boringssl/**/util/go_tests.txt",
     "/deps/boringssl/LICENSE",
     "/build/*",
+    "/generated/*",
     "/src",
     "/patches",
 ]

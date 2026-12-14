@@ -160,6 +160,20 @@ impl Features {
     pub(crate) fn is_fips_like(&self) -> bool {
         self.fips
     }
+
+    pub(crate) fn ffi_items_features(&self) -> Vec<&'static str> {
+        let mut features = Vec::new();
+        if self.fips {
+            features.push("FIPS");
+        }
+        if self.rpk {
+            features.push("RPK");
+        }
+        if self.underscore_wildcards {
+            features.push("UNDERSCORE_WILDCARDS");
+        }
+        features
+    }
 }
 
 impl Env {

@@ -1,0 +1,57 @@
+# Headers parsed by bindgen and used to validate the items. Keep these lists
+# broad enough to expose declarations retained for direct boring-sys users.
+expected_api_version: 44
+
+headers:
+  - aes.h
+  - asn1_mac.h
+  - asn1t.h
+  - blake2.h
+  - blowfish.h
+  - cast.h
+  - chacha.h
+  - cmac.h
+  - cpu.h
+  - curve25519.h
+  - des.h
+  - dtls1.h
+  - err.h
+  - hkdf.h
+  - hpke.h
+  - ossl_typ.h
+  - pkcs12.h
+  - poly1305.h
+  - x509v3.h
+
+optional_headers:
+  - hmac.h
+  - hrss.h
+  - md4.h
+  - md5.h
+  - mldsa.h
+  - mlkem.h
+  - obj_mac.h
+  - objects.h
+  - opensslv.h
+  - rand.h
+  - rc4.h
+  - ripemd.h
+  - sha.h
+  - siphash.h
+  - slhdsa.h
+  - srtp.h
+  - trust_token.h
+
+platform_types:
+  BN_ULONG: pointer_width_uint
+  time_t: typedef
+  timeval: struct
+
+# Anonymous C enums are identified by a sentinel constant and given a stable
+# Rust name in the reviewable item snapshot.
+anon_enums:
+  ERR_LIB_NONE: ErrLib
+
+# Handwritten compatibility helpers are intentionally outside the generated
+# item snapshot, even if bindgen learns to emit an equivalent declaration.
+ignore: [ERR_PACK, ERR_GET_LIB, ERR_GET_FUNC, ERR_GET_REASON]
