@@ -4,16 +4,13 @@ set -euo pipefail
 
 offline=0
 worktree=""
-boring_sys_version=""
-boring_version=""
-tokio_boring_version=""
-hyper_boring_version=""
+release_target=""
 
 usage() {
   cat >&2 <<'EOF'
-Usage: scripts/release.sh [--offline] [--worktree PATH]
-       [--boring-sys-version VERSION] [--boring-version VERSION]
-       [--tokio-boring-version VERSION] [--hyper-boring-version VERSION]
+Usage: scripts/release.sh [--offline] [--worktree PATH] <CRATE>@<VERSION>
+
+VERSION may be an exact version or major, minor, or patch.
 EOF
   exit 2
 }
@@ -29,31 +26,17 @@ while [[ "$#" -gt 0 ]]; do
       worktree="$2"
       shift 2
       ;;
-    --boring-sys-version)
-      [[ "$#" -ge 2 ]] || usage
-      boring_sys_version="${2#v}"
-      shift 2
-      ;;
-    --boring-version)
-      [[ "$#" -ge 2 ]] || usage
-      boring_version="${2#v}"
-      shift 2
-      ;;
-    --tokio-boring-version)
-      [[ "$#" -ge 2 ]] || usage
-      tokio_boring_version="${2#v}"
-      shift 2
-      ;;
-    --hyper-boring-version)
-      [[ "$#" -ge 2 ]] || usage
-      hyper_boring_version="${2#v}"
-      shift 2
+    -* )
+      usage
       ;;
     *)
-      usage
+      [[ -z "${release_target}" ]] || usage
+      release_target="$1"
+      shift
       ;;
   esac
 done
+[[ -n "${release_target}" ]] || usage
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 script_workspace_root="$(cd -- "${script_dir}/.." && pwd)"
@@ -85,29 +68,17 @@ if ! cargo release --version >/dev/null 2>&1; then
 fi
 
 packages=(boring-sys boring tokio-boring hyper-boring)
-requested_versions=(
-  "${boring_sys_version}"
-  "${boring_version}"
-  "${tokio_boring_version}"
-  "${hyper_boring_version}"
-)
 old_versions=()
 selected_packages=()
 selected_versions=()
 selected_old_versions=()
-plan_args=()
+resolve_args=()
 for ((index = 0; index < ${#packages[@]}; index++)); do
   package="${packages[index]}"
   package_id="$(cargo pkgid --offline --package "${package}")"
   package_id="${package_id##*#}"
   old_versions[index]="${package_id##*@}"
-  plan_args+=(--old "${package}=${old_versions[index]}")
-  if [[ -n "${requested_versions[index]}" ]]; then
-    selected_packages+=("${package}")
-    selected_versions+=("${requested_versions[index]}")
-    selected_old_versions+=("${old_versions[index]}")
-    plan_args+=(--new "${package}=${requested_versions[index]}")
-  fi
+  resolve_args+=(--old "${package}=${old_versions[index]}")
 done
 
 current_branch="$(git symbolic-ref --quiet --short HEAD)"
@@ -123,9 +94,17 @@ if [[ -n "${shared_workspace_version}" ]]; then
   shared_workspace=1
 fi
 if [[ "${current_branch}" == "v4.x" ]]; then
-  plan_args+=(--required-major 4)
+  resolve_args+=(--required-major 4)
 fi
-python3 "${script_dir}/release-versions.py" plan "${plan_args[@]}" >/dev/null
+if ! resolved_versions="$(python3 "${script_dir}/release-versions.py" resolve \
+  "${resolve_args[@]}" --release "${release_target}" --format tsv)"; then
+  exit 1
+fi
+while IFS=$'\t' read -r package old_version new_version; do
+  selected_packages+=("${package}")
+  selected_old_versions+=("${old_version}")
+  selected_versions+=("${new_version}")
+done <<<"${resolved_versions}"
 
 if [[ -n "$(git status --porcelain=v1)" ]]; then
   echo "The worktree must be clean before preparing a release." >&2

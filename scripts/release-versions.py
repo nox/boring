@@ -85,6 +85,18 @@ def bump_level(old: Version, new: Version) -> str:
     return "prerelease"
 
 
+def bump_version(old: Version, level: str) -> str:
+    if level == "major":
+        return f"{old.major + 1}.0.0"
+    if level == "minor":
+        return f"{old.major}.{old.minor + 1}.0"
+    if level == "patch":
+        if old.prerelease:
+            return f"{old.major}.{old.minor}.{old.patch}"
+        return f"{old.major}.{old.minor}.{old.patch + 1}"
+    raise ValueError(f"unsupported relative version: {level}")
+
+
 def plan(old_values: list[str], new_values: list[str], required_major: int | None) -> dict:
     old = assignments(old_values)
     new = assignments(new_values)
@@ -126,6 +138,38 @@ def plan(old_values: list[str], new_values: list[str], required_major: int | Non
         "versions": {package: new[package] for package in selected},
         "tags": {package: f"{package}-v{new[package]}" for package in selected},
     }
+
+
+def resolve(old_values: list[str], release: str, required_major: int | None) -> dict:
+    package, separator, target = release.partition("@")
+    if not separator or package not in PACKAGES or not target or "@" in target:
+        raise ValueError(f"expected CRATE@VERSION, got: {release}")
+    old = assignments(old_values)
+    missing = [candidate for candidate in PACKAGES if candidate not in old]
+    if missing:
+        raise ValueError(f"missing old versions for: {', '.join(missing)}")
+
+    selected = PACKAGES[PACKAGES.index(package) :]
+    if target in ("major", "minor", "patch"):
+        level = target
+        target_version = bump_version(Version.parse(old[package]), level)
+    else:
+        target_version = Version.parse(target).text
+        level = bump_level(Version.parse(old[package]), Version.parse(target_version))
+        if level not in ("major", "minor", "patch"):
+            raise ValueError(
+                "an exact version must represent a major, minor, or patch bump"
+            )
+
+    new_values = []
+    for candidate in selected:
+        version = (
+            target_version
+            if candidate == package
+            else bump_version(Version.parse(old[candidate]), level)
+        )
+        new_values.append(f"{candidate}={version}")
+    return plan(old_values, new_values, required_major)
 
 
 def load_toml(path: Path) -> dict:
@@ -246,6 +290,12 @@ def main() -> int:
     plan_parser.add_argument("--new", action="append", default=[])
     plan_parser.add_argument("--required-major", type=int)
 
+    resolve_parser = subparsers.add_parser("resolve")
+    resolve_parser.add_argument("--old", action="append", default=[])
+    resolve_parser.add_argument("--release", required=True)
+    resolve_parser.add_argument("--required-major", type=int)
+    resolve_parser.add_argument("--format", choices=("json", "tsv"), default="json")
+
     check_parser = subparsers.add_parser("check-workspace")
     check_parser.add_argument("root", type=Path)
     check_parser.add_argument("--allow-shared", action="store_true")
@@ -262,6 +312,21 @@ def main() -> int:
                     separators=(",", ":"),
                 )
             )
+        elif args.command == "resolve":
+            result = resolve(args.old, args.release, args.required_major)
+            if args.format == "json":
+                print(json.dumps(result, separators=(",", ":")))
+            else:
+                for package in result["packages"]:
+                    print(
+                        "\t".join(
+                            (
+                                package,
+                                result["old_versions"][package],
+                                result["versions"][package],
+                            )
+                        )
+                    )
         elif args.command == "check-workspace":
             check_workspace(args.root, args.allow_shared)
         else:
