@@ -121,7 +121,6 @@ shared_workspace_version="$(sed -n '/^\[workspace\.package\]$/,/^\[/ {
 shared_workspace=0
 if [[ -n "${shared_workspace_version}" ]]; then
   shared_workspace=1
-  plan_args+=(--shared)
 fi
 if [[ "${current_branch}" == "v4.x" ]]; then
   plan_args+=(--required-major 4)
@@ -219,36 +218,34 @@ fi
 temporary_branch="release-preparation-$$"
 git switch -c "${temporary_branch}"
 
+migrated_workspace=0
+if (( shared_workspace )); then
+  python3 "${script_dir}/release-versions.py" migrate-workspace "${workspace_root}"
+  shared_workspace=0
+  check_args=()
+  migrated_workspace=1
+  python3 "${script_dir}/release-versions.py" check-workspace "${workspace_root}"
+fi
+
 export CARGO_NET_OFFLINE=true
 release_args=(
   --execute
   --no-confirm
   --allow-branch "${temporary_branch}"
 )
-if (( shared_workspace )); then
-  if ! cargo release version "${selected_versions[0]}" --workspace "${release_args[@]}"; then
+for ((index = 0; index < ${#selected_packages[@]}; index++)); do
+  package="${selected_packages[index]}"
+  if ! cargo release version "${selected_versions[index]}" --package "${package}" "${release_args[@]}"; then
     echo "Release preparation failed on ${temporary_branch}; inspect the worktree before retrying." >&2
     exit 1
   fi
-  if ! cargo release replace --workspace "${release_args[@]}"; then
+done
+for package in "${selected_packages[@]}"; do
+  if ! cargo release replace --package "${package}" "${release_args[@]}"; then
     echo "Release preparation failed on ${temporary_branch}; inspect the worktree before retrying." >&2
     exit 1
   fi
-else
-  for ((index = 0; index < ${#selected_packages[@]}; index++)); do
-    package="${selected_packages[index]}"
-    if ! cargo release version "${selected_versions[index]}" --package "${package}" "${release_args[@]}"; then
-      echo "Release preparation failed on ${temporary_branch}; inspect the worktree before retrying." >&2
-      exit 1
-    fi
-  done
-  for package in "${selected_packages[@]}"; do
-    if ! cargo release replace --package "${package}" "${release_args[@]}"; then
-      echo "Release preparation failed on ${temporary_branch}; inspect the worktree before retrying." >&2
-      exit 1
-    fi
-  done
-fi
+done
 
 cargo metadata --offline --format-version 1 >/dev/null
 cargo metadata --locked --offline --format-version 1 >/dev/null
@@ -320,8 +317,11 @@ for package in "${selected_packages[@]}"; do
     required_paths+=(tokio-boring/README.md)
   fi
 done
-if [[ "${primary_package}" != "hyper-boring" ]]; then
+if [[ "${primary_package}" != "hyper-boring" ]] || (( migrated_workspace )); then
   required_paths+=(Cargo.toml)
+fi
+if (( migrated_workspace )); then
+  required_paths+=(.github/workflows/ci.yml cliff.toml)
 fi
 for path in "${required_paths[@]}"; do
   if ! git diff --name-only "${base_commit}..HEAD" | grep -Fxq "${path}"; then

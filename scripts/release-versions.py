@@ -85,12 +85,7 @@ def bump_level(old: Version, new: Version) -> str:
     return "prerelease"
 
 
-def plan(
-    old_values: list[str],
-    new_values: list[str],
-    required_major: int | None,
-    shared: bool,
-) -> dict:
+def plan(old_values: list[str], new_values: list[str], required_major: int | None) -> dict:
     old = assignments(old_values)
     new = assignments(new_values)
     missing = [package for package in PACKAGES if package not in old]
@@ -107,11 +102,6 @@ def plan(
             "released crates must form a downstream suffix; expected: "
             + ", ".join(expected)
         )
-    if shared and (selected != list(PACKAGES) or len(set(new.values())) != 1):
-        raise ValueError(
-            "shared-version branches require the same new version for all four crates"
-        )
-
     levels = {}
     for package in selected:
         old_version = Version.parse(old[package])
@@ -175,6 +165,78 @@ def check_workspace(root: Path, allow_shared: bool) -> None:
             )
 
 
+def migrate_workspace(root: Path) -> None:
+    root_path = root / "Cargo.toml"
+    root_manifest = load_toml(root_path)
+    workspace = root_manifest.get("workspace", {})
+    version = workspace.get("package", {}).get("version")
+    release = workspace.get("metadata", {}).get("release", {})
+    if not isinstance(version, str) or release.get("shared-version") is not True:
+        raise ValueError("workspace does not use an inherited shared version")
+    version = Version.parse(version).text
+
+    section = ""
+    removed_version = False
+    replaced_shared = False
+    root_lines = []
+    for line in root_path.read_text().splitlines(keepends=True):
+        if line.startswith("["):
+            section = line.strip()
+        if section == "[workspace.package]" and re.fullmatch(
+            r'version = "[^"]*"\n?', line
+        ):
+            removed_version = True
+            continue
+        if section == "[workspace.metadata.release]" and line == "shared-version = true\n":
+            root_lines.append('dependent-version = "upgrade"\n')
+            replaced_shared = True
+            continue
+        root_lines.append(line)
+    if not removed_version or not replaced_shared:
+        raise ValueError("could not migrate workspace release configuration")
+    root_path.write_text("".join(root_lines))
+
+    for package in PACKAGES:
+        manifest_path = root / package / "Cargo.toml"
+        manifest = manifest_path.read_text()
+        old = "version = { workspace = true }"
+        if manifest.count(old) != 1:
+            raise ValueError(f"could not migrate {package} package version")
+        manifest_path.write_text(manifest.replace(old, f'version = "{version}"'))
+
+    ci_path = root / ".github/workflows/ci.yml"
+    ci_lines = ci_path.read_text().splitlines(keepends=True)
+    step_name = "      - name: Cargo.toml boring versions consistency\n"
+    try:
+        start = ci_lines.index(step_name)
+    except ValueError as error:
+        raise ValueError("could not find the shared-version CI check") from error
+    end = start + 1
+    while end < len(ci_lines):
+        line = ci_lines[end]
+        if line.startswith("      - name:") or (
+            line.startswith("  ") and not line.startswith("       ") and line.strip()
+        ):
+            break
+        end += 1
+    ci_lines[start:end] = [
+        "      - name: Check Cargo metadata\n",
+        "        run: cargo metadata --locked --no-deps --format-version 1 >/dev/null\n",
+    ]
+    ci_path.write_text("".join(ci_lines))
+
+    cliff_path = root / "cliff.toml"
+    cliff = cliff_path.read_text()
+    old_pattern = 'tag_pattern = "[v0-9]*"'
+    new_pattern = (
+        'tag_pattern = "^(v|(?:boring-sys|boring|tokio-boring|hyper-boring)-v)'
+        '[0-9].*$"'
+    )
+    if cliff.count(old_pattern) != 1:
+        raise ValueError("could not migrate git-cliff tag pattern")
+    cliff_path.write_text(cliff.replace(old_pattern, new_pattern))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -183,23 +245,27 @@ def main() -> int:
     plan_parser.add_argument("--old", action="append", default=[])
     plan_parser.add_argument("--new", action="append", default=[])
     plan_parser.add_argument("--required-major", type=int)
-    plan_parser.add_argument("--shared", action="store_true")
 
     check_parser = subparsers.add_parser("check-workspace")
     check_parser.add_argument("root", type=Path)
     check_parser.add_argument("--allow-shared", action="store_true")
+
+    migrate_parser = subparsers.add_parser("migrate-workspace")
+    migrate_parser.add_argument("root", type=Path)
 
     args = parser.parse_args()
     try:
         if args.command == "plan":
             print(
                 json.dumps(
-                    plan(args.old, args.new, args.required_major, args.shared),
+                    plan(args.old, args.new, args.required_major),
                     separators=(",", ":"),
                 )
             )
-        else:
+        elif args.command == "check-workspace":
             check_workspace(args.root, args.allow_shared)
+        else:
+            migrate_workspace(args.root)
     except (OSError, ValueError, tomllib.TOMLDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

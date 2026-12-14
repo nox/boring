@@ -171,12 +171,6 @@ jobs:
               exit 1
             fi
           done
-          parent_workspace_version="$(git show "${merged_parent_sha}:Cargo.toml" | sed -n '/^\[workspace\.package\]$/,/^\[/ {
-            s/^version = "\([^"]*\)"$/\1/p
-          }')"
-          if [[ -n "${parent_workspace_version}" ]]; then
-            plan_args+=(--shared)
-          fi
           if [[ "${TARGET_BRANCH}" == "v4.x" ]]; then
             plan_args+=(--required-major 4)
           fi
@@ -230,11 +224,7 @@ jobs:
           fi
           git checkout --detach "${MERGE_COMMIT_SHA}"
           git submodule update --init --recursive
-          check_args=()
-          if sed -n '/^\[workspace\.package\]$/,/^\[/p' Cargo.toml | grep -q '^version = '; then
-            check_args+=(--allow-shared)
-          fi
-          python3 "${RUNNER_TEMP}/release-versions.py" check-workspace . "${check_args[@]}"
+          python3 "${RUNNER_TEMP}/release-versions.py" check-workspace .
           cargo metadata --locked --no-deps --format-version 1 >/dev/null
 
   publish:

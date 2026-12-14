@@ -34,7 +34,7 @@ scripts/release.sh \
 
 The script requires `cargo-release` and Python 3. By default, it verifies that the local branch matches the canonical repository and that the release branch and crate tags do not already exist. `--offline` skips those network checks and requires the previous release tags locally. The script creates `release/<crate>-<version>`, updates only the released crate versions and dependency requirements, refreshes `Cargo.lock`, and prepends one `RELEASE_NOTES` section per crate. A downstream crate with no direct changes records the upstream dependency versions that caused its release.
 
-For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree and run the `master` copy of the script with `--worktree <PATH>`. The maintenance branch retains its shared workspace version, so pass the same exact major-version-4 value through all four crate options.
+For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree and run the `master` copy of the script with `--worktree <PATH>` and the same exact-version options. Crates can advance independently, but every supplied version must remain on major version 4. The first independent v4 release also migrates the branch away from its inherited shared workspace version.
 
 A release PR contains exactly one commit. It is merged into `master` or `v4.x` using the repository's rebase-and-merge strategy, and its post-rebase merge commit must remain reachable from the selected target branch when publication starts.
 
