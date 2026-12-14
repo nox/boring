@@ -19,5 +19,5 @@ commit_parsers = [
   { message = "^Release", skip = true },
 ]
 filter_commits = false
-tag_pattern = "[v0-9]*"
+tag_pattern = "^(v|(?:boring-sys|boring|tokio-boring|hyper-boring)-v)[0-9].*$"
 sort_commits = "newest"

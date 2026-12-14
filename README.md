@@ -19,15 +19,28 @@ and [Raw Public Key](https://docs.rs/boring/latest/boring/ssl/struct.SslRef.html
 
 ## crates.io releases
 
-For a `master` release, run `scripts/release.sh [--offline] <LEVEL|VERSION>` from a clean `master` branch, where the final argument is any version argument accepted by [`cargo-release`](https://github.com/crate-ci/cargo-release), such as `major`, `minor`, `patch`, or an explicit version. The script requires `cargo-release` and `git-cliff`. Cargo and git-cliff are always kept offline. By default, the script fetches `master` and the previous release tag from the canonical repository declared in `Cargo.toml`, verifies that the release starts there, and checks that the release branch and tag do not already exist upstream. `--offline` skips those freshness and collision checks and requires the previous release tag to exist locally. The script creates a local `release/<version>` branch and updates the workspace versions, `Cargo.lock`, `RELEASE_NOTES`, and the `tokio-boring` README dependency example in a release commit whose body lists the changes. After inspecting the commit, push the branch and open the release PR manually using the commands printed by the script.
+Each crate has an independent version. Releases propagate through the dependency order `boring-sys`, `boring`, `tokio-boring`, and `hyper-boring`: releasing a crate also releases every crate after it with the same semantic bump level. A `hyper-boring` release therefore changes no upstream crate, while a `boring-sys` major release requires major releases of all four crates.
 
-For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree, then run the `master` copy of `scripts/release.sh [--offline] --worktree <PATH> <LEVEL|VERSION>` with that worktree's path. The script rejects `major` and explicit versions outside major version 4. It creates a release commit updating the workspace versions, `Cargo.lock`, `RELEASE_NOTES`, and the `tokio-boring` README dependency example, then prints commands for a release PR targeting `v4.x`.
+Run `scripts/release.sh` from a clean `master` branch with the exact new versions. Each version is passed as a named option; an omitted crate is not released. The supplied crates must form a downstream suffix and must all use the same semantic bump level. For example:
 
-A release PR contains exactly one commit, with all four published crates resolving to the new version. The PR is merged into `master` or `v4.x` using the repository's rebase-and-merge strategy, and its post-rebase merge commit must remain reachable from the selected target branch when the release is started.
+```console
+scripts/release.sh --hyper-boring-version 5.8.0
+scripts/release.sh \
+  --boring-sys-version 6.0.0 \
+  --boring-version 6.0.0 \
+  --tokio-boring-version 6.0.0 \
+  --hyper-boring-version 6.0.0
+```
 
-The release workflow is run from `master` through **Actions → Publish to crates.io** with the release PR's target branch, merged PR number, and expected version, without the `v` prefix. It verifies the PR, merge commit, and crate versions before creating the immutable tag and publishing `boring-sys`. Once the first crate succeeds, it creates or reuses a non-latest GitHub Release and publishes `boring`, `tokio-boring`, and `hyper-boring` in dependency order. The GitHub Release is updated after each crate succeeds with a link to its crates.io version.
+The script requires `cargo-release` and Python 3. By default, it verifies that the local branch matches the canonical repository and that the release branch and crate tags do not already exist. `--offline` skips those network checks and requires the previous release tags locally. The script creates `release/<crate>-<version>`, updates only the released crate versions and dependency requirements, refreshes `Cargo.lock`, and prepends one `RELEASE_NOTES` section per crate. A downstream crate with no direct changes records the upstream dependency versions that caused its release.
 
-The annotated `v<version>` tag is created before publication as the release's immutable anchor. A partially completed release remains a non-latest GitHub Release and can be rerun with the same inputs; already-published crates remain linked in the Release body. After all crates publish successfully, a stable `master` release becomes the latest release unless a higher version is already latest; `v4.x` releases and prereleases never become latest. Pushing a tag alone does not publish a release. The `crates-io` environment policy permits `master` and retains its required reviewers.
+For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree and run the `master` copy of the script with `--worktree <PATH>`. The maintenance branch retains its shared workspace version, so pass the same exact major-version-4 value through all four crate options.
+
+A release PR contains exactly one commit. It is merged into `master` or `v4.x` using the repository's rebase-and-merge strategy, and its post-rebase merge commit must remain reachable from the selected target branch when publication starts.
+
+Run **Actions → Publish to crates.io** from `master` with the target branch, merged PR number, and the same four optional exact versions. The workflow verifies the release plan and publishes only the selected crates in dependency order. After each crate is visible and checksum-verified on crates.io, the workflow creates its annotated `<crate>-v<version>` tag. A failed partial release therefore has tags only for crates that published successfully.
+
+The most-upstream crate tag anchors one GitHub Release that tracks every crate in the release. The workflow can be rerun with the same inputs; existing crate versions and tags are accepted only when their checksums and commit targets match. A completed stable `master` release becomes Latest, while `v4.x` releases and prereleases never do. Pushing a tag alone does not publish a crate. The `crates-io` environment retains its required reviewers.
 
 On a rerun, an existing non-yanked crate version is accepted only when its crates.io checksum matches the archive generated from the release commit. A checksum mismatch stops the release rather than associating an artifact from another source with this release.
 

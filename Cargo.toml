@@ -8,14 +8,13 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "5.7.1"
 rust-version = "1.85"
 repository = "https://github.com/cloudflare/boring"
 edition = "2021"
 
 [workspace.metadata.release]
 pre-release-commit-message = "Release {{version}}"
-shared-version = true
+dependent-version = "upgrade"
 tag-prefix = ""
 publish = false
 tag = false
