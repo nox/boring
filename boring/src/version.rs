@@ -13,10 +13,7 @@
 
 use std::ffi::CStr;
 
-use crate::ffi::{
-    OpenSSL_version, OpenSSL_version_num, OPENSSL_BUILT_ON, OPENSSL_CFLAGS, OPENSSL_DIR,
-    OPENSSL_PLATFORM, OPENSSL_VERSION,
-};
+use crate::ffi;
 
 /// OPENSSL_VERSION_NUMBER is a numeric release version identifier:
 ///
@@ -44,14 +41,14 @@ use crate::ffi::{
 /// The return value of this function can be compared to the macro to make sure that the correct version of the library has been loaded, especially when using DLLs on Windows systems.
 #[must_use]
 pub fn number() -> i64 {
-    unsafe { OpenSSL_version_num() as i64 }
+    unsafe { ffi::OpenSSL_version_num() as i64 }
 }
 
 /// The text variant of the version number and the release date. For example, "OpenSSL 0.9.5a 1 Apr 2000".
 #[must_use]
 pub fn version() -> &'static str {
     unsafe {
-        CStr::from_ptr(OpenSSL_version(OPENSSL_VERSION))
+        CStr::from_ptr(ffi::OpenSSL_version(ffi::OPENSSL_VERSION))
             .to_str()
             .unwrap()
     }
@@ -62,7 +59,7 @@ pub fn version() -> &'static str {
 #[must_use]
 pub fn c_flags() -> &'static str {
     unsafe {
-        CStr::from_ptr(OpenSSL_version(OPENSSL_CFLAGS))
+        CStr::from_ptr(ffi::OpenSSL_version(ffi::OPENSSL_CFLAGS))
             .to_str()
             .unwrap()
     }
@@ -72,7 +69,7 @@ pub fn c_flags() -> &'static str {
 #[must_use]
 pub fn built_on() -> &'static str {
     unsafe {
-        CStr::from_ptr(OpenSSL_version(OPENSSL_BUILT_ON))
+        CStr::from_ptr(ffi::OpenSSL_version(ffi::OPENSSL_BUILT_ON))
             .to_str()
             .unwrap()
     }
@@ -82,7 +79,7 @@ pub fn built_on() -> &'static str {
 #[must_use]
 pub fn platform() -> &'static str {
     unsafe {
-        CStr::from_ptr(OpenSSL_version(OPENSSL_PLATFORM))
+        CStr::from_ptr(ffi::OpenSSL_version(ffi::OPENSSL_PLATFORM))
             .to_str()
             .unwrap()
     }
@@ -92,7 +89,7 @@ pub fn platform() -> &'static str {
 #[must_use]
 pub fn dir() -> &'static str {
     unsafe {
-        CStr::from_ptr(OpenSSL_version(OPENSSL_DIR))
+        CStr::from_ptr(ffi::OpenSSL_version(ffi::OPENSSL_DIR))
             .to_str()
             .unwrap()
     }

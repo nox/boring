@@ -84,6 +84,6 @@ impl fmt::Debug for OpensslStringRef {
 
 unsafe fn free(buf: *mut c_char) {
     unsafe {
-        crate::ffi::OPENSSL_free(buf.cast());
+        ffi::OPENSSL_free(buf.cast());
     }
 }

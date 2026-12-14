@@ -740,7 +740,7 @@ impl Drop for CryptoBufferBuilder<'_> {
     fn drop(&mut self) {
         if !self.buffer.is_null() {
             unsafe {
-                boring_sys::CRYPTO_BUFFER_free(self.buffer);
+                ffi::CRYPTO_BUFFER_free(self.buffer);
             }
         }
     }

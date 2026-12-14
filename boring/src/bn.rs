@@ -32,7 +32,6 @@ use std::{fmt, ptr};
 
 use crate::asn1::Asn1Integer;
 use crate::error::ErrorStack;
-use crate::ffi::BN_is_negative;
 use crate::string::OpensslString;
 use crate::{cvt, cvt_n, cvt_p};
 use openssl_macros::corresponds;
@@ -289,7 +288,7 @@ impl BigNumRef {
     #[corresponds(BN_is_negative)]
     #[must_use]
     pub fn is_negative(&self) -> bool {
-        unsafe { BN_is_negative(self.as_ptr()) == 1 }
+        unsafe { ffi::BN_is_negative(self.as_ptr()) == 1 }
     }
 
     #[corresponds(BN_is_odd)]

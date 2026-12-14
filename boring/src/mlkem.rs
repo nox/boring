@@ -23,7 +23,6 @@ use crate::cbb::FixedCbb;
 use crate::cvt;
 use crate::error::ErrorStack;
 use crate::ffi;
-use crate::ffi::cbs_init;
 
 /// Private key seed size (64 bytes).
 pub const PRIVATE_KEY_SEED_BYTES: usize = ffi::MLKEM_SEED_BYTES as usize;
@@ -347,7 +346,7 @@ impl MlKem768PublicKey {
         // SAFETY: CBS correctly initialized, length already checked
         unsafe {
             ffi::init();
-            let mut cbs = cbs_init(slice);
+            let mut cbs = ffi::cbs_init(slice);
             let mut parsed: MaybeUninit<ffi::MLKEM768_public_key> = MaybeUninit::uninit();
 
             cvt(ffi::MLKEM768_parse_public_key(
@@ -554,7 +553,7 @@ impl MlKem1024PublicKey {
         // SAFETY: CBS correctly initialized, length already checked
         unsafe {
             ffi::init();
-            let mut cbs = cbs_init(slice);
+            let mut cbs = ffi::cbs_init(slice);
             let mut parsed: MaybeUninit<ffi::MLKEM1024_public_key> = MaybeUninit::uninit();
 
             cvt(ffi::MLKEM1024_parse_public_key(

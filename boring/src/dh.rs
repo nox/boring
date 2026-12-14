@@ -43,7 +43,7 @@ impl Dh<Params> {
     pub fn from_params(p: BigNum, g: BigNum, q: BigNum) -> Result<Dh<Params>, ErrorStack> {
         unsafe {
             let dh = Dh::from_ptr(cvt_p(ffi::DH_new())?);
-            cvt(DH_set0_pqg(dh.0, p.as_ptr(), q.as_ptr(), g.as_ptr()))?;
+            cvt(ffi::DH_set0_pqg(dh.0, p.as_ptr(), q.as_ptr(), g.as_ptr()))?;
             mem::forget((p, g, q));
             Ok(dh)
         }
@@ -68,8 +68,6 @@ impl Dh<Params> {
         ::std::os::raw::c_long
     }
 }
-
-use crate::ffi::DH_set0_pqg;
 
 #[cfg(test)]
 mod tests {

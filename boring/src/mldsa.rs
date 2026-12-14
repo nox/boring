@@ -21,7 +21,6 @@ use crate::cbb::FixedCbb;
 use crate::cvt;
 use crate::error::ErrorStack;
 use crate::ffi;
-use crate::ffi::cbs_init;
 
 /// Seed size (32 bytes, shared across all ML-DSA parameter sets).
 pub const PRIVATE_KEY_SEED_BYTES: usize = ffi::MLDSA_SEED_BYTES as usize;
@@ -330,7 +329,7 @@ impl MlDsaPublicKey {
         if serialized_public_key.len() != algorithm.public_key_bytes() {
             return Err(ErrorStack::internal_error_str("invalid public key length"));
         }
-        let mut cbs = cbs_init(serialized_public_key);
+        let mut cbs = ffi::cbs_init(serialized_public_key);
 
         unsafe {
             match algorithm {

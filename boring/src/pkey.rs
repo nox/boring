@@ -146,7 +146,7 @@ impl<T> ToOwned for PKeyRef<T> {
 
     fn to_owned(&self) -> PKey<T> {
         unsafe {
-            EVP_PKEY_up_ref(self.as_ptr());
+            ffi::EVP_PKEY_up_ref(self.as_ptr());
             PKey::from_ptr(self.as_ptr())
         }
     }
@@ -549,8 +549,6 @@ impl PKey<Public> {
         ::std::os::raw::c_long
     }
 }
-
-use crate::ffi::EVP_PKEY_up_ref;
 
 #[cfg(test)]
 mod tests {

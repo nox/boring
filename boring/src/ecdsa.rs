@@ -49,7 +49,7 @@ impl EcdsaSig {
     pub fn from_private_components(r: BigNum, s: BigNum) -> Result<EcdsaSig, ErrorStack> {
         unsafe {
             let sig = cvt_p(ffi::ECDSA_SIG_new())?;
-            ECDSA_SIG_set0(sig, r.as_ptr(), s.as_ptr());
+            ffi::ECDSA_SIG_set0(sig, r.as_ptr(), s.as_ptr());
             mem::forget((r, s));
             Ok(EcdsaSig::from_ptr(sig))
         }
@@ -97,7 +97,7 @@ impl EcdsaSigRef {
     pub fn r(&self) -> &BigNumRef {
         unsafe {
             let mut r = ptr::null();
-            ECDSA_SIG_get0(self.as_ptr(), &mut r, ptr::null_mut());
+            ffi::ECDSA_SIG_get0(self.as_ptr(), &mut r, ptr::null_mut());
             BigNumRef::from_ptr(r.cast_mut())
         }
     }
@@ -108,10 +108,8 @@ impl EcdsaSigRef {
     pub fn s(&self) -> &BigNumRef {
         unsafe {
             let mut s = ptr::null();
-            ECDSA_SIG_get0(self.as_ptr(), ptr::null_mut(), &mut s);
+            ffi::ECDSA_SIG_get0(self.as_ptr(), ptr::null_mut(), &mut s);
             BigNumRef::from_ptr(s.cast_mut())
         }
     }
 }
-
-use crate::ffi::{ECDSA_SIG_get0, ECDSA_SIG_set0};

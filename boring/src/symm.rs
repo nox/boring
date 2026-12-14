@@ -285,7 +285,7 @@ impl Cipher {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn key_len(&self) -> usize {
-        unsafe { EVP_CIPHER_key_length(self.0) as usize }
+        unsafe { ffi::EVP_CIPHER_key_length(self.0) as usize }
     }
 
     /// Returns the length of the IV used with this cipher, or `None` if the
@@ -294,7 +294,7 @@ impl Cipher {
     #[must_use]
     pub fn iv_len(&self) -> Option<usize> {
         unsafe {
-            let len = EVP_CIPHER_iv_length(self.0) as usize;
+            let len = ffi::EVP_CIPHER_iv_length(self.0) as usize;
             if len == 0 {
                 None
             } else {
@@ -311,7 +311,7 @@ impl Cipher {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     #[must_use]
     pub fn block_size(&self) -> usize {
-        unsafe { EVP_CIPHER_block_size(self.0) as usize }
+        unsafe { ffi::EVP_CIPHER_block_size(self.0) as usize }
     }
 
     /// Returns the cipher's NID.
@@ -766,8 +766,6 @@ pub fn decrypt_aead(
     out.truncate(count + rest);
     Ok(out)
 }
-
-use crate::ffi::{EVP_CIPHER_block_size, EVP_CIPHER_iv_length, EVP_CIPHER_key_length};
 
 #[cfg(test)]
 mod tests {
