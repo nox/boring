@@ -148,6 +148,13 @@ unsafe impl Send for Error {}
 
 static BORING_INTERNAL: &CStr = c"boring-rust";
 
+// TODO: Change boring_sys::ERR_PACK to match BoringSSL's two-argument form. Its
+// obsolete func argument remains for compatibility.
+#[allow(non_snake_case)]
+const fn ERR_PACK(library: c_int, reason: c_int) -> c_uint {
+    ((library as c_uint & 0xff) << 24) | (reason as c_uint & 0xfff)
+}
+
 impl Error {
     /// Pops the first error off the OpenSSL error stack.
     #[must_use = "Use ErrorStack::clear() to drop the error stack"]
@@ -185,7 +192,7 @@ impl Error {
         unsafe {
             ffi::ERR_put_error(
                 ffi::ERR_GET_LIB(self.code),
-                ffi::ERR_GET_FUNC(self.code),
+                0,
                 ffi::ERR_GET_REASON(self.code),
                 self.file,
                 self.line,
@@ -321,7 +328,7 @@ impl Error {
 
     fn new_internal(msg: Data) -> Self {
         Self {
-            code: ffi::ERR_PACK(ffi::ERR_LIB_NONE.0 as _, 0, 0) as _,
+            code: ERR_PACK(ffi::ERR_LIB_NONE.0 as _, 0),
             file: BORING_INTERNAL.as_ptr(),
             line: 0,
             data: msg,

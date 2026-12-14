@@ -4,6 +4,8 @@
   `slice::from_raw_parts(_mut)`, including when length is zero.
 - Slice pointers must be non-null even when length is zero.
 - Bind retained method tables as `&'static` to prove const promotion occurred.
+- Review handwritten `ERR_PACK` and `ERR_GET_*` compatibility helpers whenever
+  BoringSSL is updated. Code in `boring` must not call `ERR_GET_FUNC`.
 
 # SSL callbacks
 
