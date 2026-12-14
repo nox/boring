@@ -70,7 +70,7 @@ jobs:
           persist-credentials: false
 
       - name: Preserve release validation helper
-        run: cp scripts/release-versions.py "${RUNNER_TEMP}/release-versions.py"
+        run: cp scripts/release-versions.sh "${RUNNER_TEMP}/release-versions.sh"
 
       - name: Verify release PR and versions
         id: release-pr
@@ -174,7 +174,7 @@ jobs:
           if [[ "${TARGET_BRANCH}" == "v4.x" ]]; then
             plan_args+=(--required-major 4)
           fi
-          plan="$(python3 "${RUNNER_TEMP}/release-versions.py" plan "${plan_args[@]}")"
+          plan="$(bash "${RUNNER_TEMP}/release-versions.sh" plan "${plan_args[@]}")"
 
           release_notes="$(git show "${merge_commit_sha}:RELEASE_NOTES")"
           previous_line=0
@@ -224,7 +224,7 @@ jobs:
           fi
           git checkout --detach "${MERGE_COMMIT_SHA}"
           git submodule update --init --recursive
-          python3 "${RUNNER_TEMP}/release-versions.py" check-workspace .
+          bash "${RUNNER_TEMP}/release-versions.sh" check-workspace .
           cargo metadata --locked --no-deps --format-version 1 >/dev/null
 
   publish:

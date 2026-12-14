@@ -28,7 +28,7 @@ scripts/release.sh hyper-boring@minor
 scripts/release.sh boring-sys@6.0.0
 ```
 
-The script requires `cargo-release` and Python 3. By default, it verifies that the local branch matches the canonical repository and that the release branch and crate tags do not already exist. `--offline` skips those network checks and requires the previous release tags locally. The script creates `release/<crate>-<version>`, updates only the released crate versions and dependency requirements, refreshes `Cargo.lock`, and prepends one `RELEASE_NOTES` section per crate. A downstream crate with no direct changes records the upstream dependency versions that caused its release.
+The script requires `cargo-release`. By default, it verifies that the local branch matches the canonical repository and that the release branch and crate tags do not already exist. `--offline` skips those network checks and requires the previous release tags locally. The script creates `release/<crate>-<version>`, updates only the released crate versions and dependency requirements, refreshes `Cargo.lock`, and prepends one `RELEASE_NOTES` section per crate. A downstream crate with no direct changes records the upstream dependency versions that caused its release.
 
 For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree and run the `master` copy of the script with `--worktree <PATH>` and the same `<crate>@<version>` syntax. Crates can advance independently, but every resulting version must remain on major version 4. The first independent v4 release also migrates the branch away from its inherited shared workspace version.
 

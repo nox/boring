@@ -56,7 +56,7 @@ if [[ "${workspace_common_dir}" != "${script_common_dir}" ]]; then
 fi
 cd "${workspace_root}"
 
-for command in cargo git python3; do
+for command in cargo git; do
   if ! command -v "${command}" >/dev/null 2>&1; then
     echo "Required command not found: ${command}" >&2
     exit 1
@@ -96,7 +96,7 @@ fi
 if [[ "${current_branch}" == "v4.x" ]]; then
   resolve_args+=(--required-major 4)
 fi
-if ! resolved_versions="$(python3 "${script_dir}/release-versions.py" resolve \
+if ! resolved_versions="$("${script_dir}/release-versions.sh" resolve \
   "${resolve_args[@]}" --release "${release_target}" --format tsv)"; then
   exit 1
 fi
@@ -118,7 +118,7 @@ check_args=()
 if (( shared_workspace )); then
   check_args+=(--allow-shared)
 fi
-python3 "${script_dir}/release-versions.py" check-workspace "${workspace_root}" "${check_args[@]}"
+"${script_dir}/release-versions.sh" check-workspace "${workspace_root}" "${check_args[@]}"
 
 primary_package="${selected_packages[0]}"
 primary_version="${selected_versions[0]}"
@@ -199,11 +199,11 @@ git switch -c "${temporary_branch}"
 
 migrated_workspace=0
 if (( shared_workspace )); then
-  python3 "${script_dir}/release-versions.py" migrate-workspace "${workspace_root}"
+  "${script_dir}/release-versions.sh" migrate-workspace "${workspace_root}"
   shared_workspace=0
   check_args=()
   migrated_workspace=1
-  python3 "${script_dir}/release-versions.py" check-workspace "${workspace_root}"
+  "${script_dir}/release-versions.sh" check-workspace "${workspace_root}"
 fi
 
 export CARGO_NET_OFFLINE=true
@@ -228,7 +228,7 @@ done
 
 cargo metadata --offline --format-version 1 >/dev/null
 cargo metadata --locked --offline --format-version 1 >/dev/null
-python3 "${script_dir}/release-versions.py" check-workspace "${workspace_root}" "${check_args[@]}"
+"${script_dir}/release-versions.sh" check-workspace "${workspace_root}" "${check_args[@]}"
 
 release_notes="$(mktemp)"
 trap 'rm -f "${release_notes}"' EXIT

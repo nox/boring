@@ -77,7 +77,7 @@ jobs:
           RUSTC_BOOTSTRAP: 1
           DOCS_RS: 1
       - name: Check workspace crate versions
-        run: python3 scripts/release-versions.py check-workspace .
+        run: scripts/release-versions.sh check-workspace .
 
   test-patch-without-git:
     name: Test patch fallback without Git
