@@ -8,7 +8,7 @@ license = "MIT"
 description = "FFI bindings to BoringSSL"
 repository = { workspace = true }
 documentation = "https://docs.rs/boring-sys"
-links = "boringssl"
+links = "boring_version"
 build = "build/main.rs"
 readme = "README.md"
 categories = ["cryptography", "external-ffi-bindings"]
@@ -19,29 +19,8 @@ include = [
     "/*.md",
     "/*.toml",
     "/LICENSE-MIT",
-    "/cmake/*.cmake",
-    "/deps/boringssl/**/*.[chS]",
-    "/deps/boringssl/**/*.inc",
-    "/deps/boringssl/**/*.asm",
-    "/deps/boringssl/**/*.pl",
-    "/deps/boringssl/**/*.go",
-    "/deps/boringssl/**/*.cmake",
-    "/deps/boringssl/**/go.mod",
-    "/deps/boringssl/**/go.sum",
-    "/deps/boringssl/crypto/obj/obj_mac.num",
-    "/deps/boringssl/crypto/obj/objects.txt",
-    "/deps/boringssl/crypto/err/*.errordata",
-    "/deps/boringssl/**/*.bzl",
-    "/deps/boringssl/**/*.cc",
-    "/deps/boringssl/**/*.cpp",
-    "/deps/boringssl/**/*.in",
-    "/deps/boringssl/**/CMakeLists.txt",
-    "/deps/boringssl/**/sources.cmake",
-    "/deps/boringssl/**/util/go_tests.txt",
-    "/deps/boringssl/LICENSE",
     "/build/*",
     "/src",
-    "/patches",
 ]
 
 [package.metadata.docs.rs]
@@ -55,17 +34,17 @@ rustdoc-args = ["--cfg", "docsrs"]
 # See
 # https://boringssl.googlesource.com/boringssl/+/master/crypto/fipsmodule/FIPS.md
 # for instructions and more details on the boringssl FIPS flag.
-fips = []
+fips = ["boring-vendored/fips"]
 
 # Enables Raw public key API (https://datatracker.ietf.org/doc/html/rfc7250)
-rpk = []
+rpk = ["boring-vendored/rpk"]
 
 # Require mlkem.h
 mlkem = []
 
 # Violate RFC 5280 5.1.2.1 and allow extensions on X.509 version 1 CRLs.
 # This feature is not guaranteed to be supported in future minor releases.
-allow-crl-extensions-bad-version = []
+allow-crl-extensions-bad-version = ["boring-vendored/allow-crl-extensions-bad-version"]
 
 # Applies a patch (`patches/underscore-wildcards.patch`) to enable
 # `ffi::X509_CHECK_FLAG_UNDERSCORE_WILDCARDS`. This feature is necessary in
@@ -73,7 +52,7 @@ allow-crl-extensions-bad-version = []
 # (`deps/boringssl`). Alternatively, a version of boringSSL that implements the
 # same feature set can be provided by setting
 # `BORING_BSSL{,_FIPS}_SOURCE_PATH`.
-underscore-wildcards = []
+underscore-wildcards = ["boring-vendored/underscore-wildcards"]
 
 # Restores the historical BoringSSL default of not enforcing RSA keyUsage
 # during TLS handshakes. BoringSSL starting with `BORINGSSL_API_VERSION`
@@ -85,13 +64,14 @@ underscore-wildcards = []
 # applies a build-time patch that restores the conditional the flag used to
 # guard, hardwired to the relaxed behaviour, making RSA keyUsage mismatches
 # non-fatal again. Non-RSA keyUsage enforcement is unaffected.
-relax-cert-validation = []
+relax-cert-validation = ["boring-vendored/relax-cert-validation"]
+
+[dependencies]
+boring-vendored = { workspace = true }
 
 [build-dependencies]
 bindgen = { workspace = true }
-cmake = { workspace = true }
 fs_extra = { workspace = true }
-fslock = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "allow", check-cfg = ['cfg(const_fn)'] }

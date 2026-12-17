@@ -1,4 +1,4 @@
-[submodule "boring-sys/deps/boringssl"]
-	path = boring-sys/deps/boringssl
+[submodule "boring-vendored/deps/boringssl"]
+	path = boring-vendored/deps/boringssl
 	url = https://github.com/google/boringssl.git
 	ignore = dirty

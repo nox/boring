@@ -23,9 +23,9 @@ For a `master` release, run `scripts/release.sh [--offline] <LEVEL|VERSION>` fro
 
 For a `v4.x` release, check out a clean, current `v4.x` branch in another worktree, then run the `master` copy of `scripts/release.sh [--offline] --worktree <PATH> <LEVEL|VERSION>` with that worktree's path. The script rejects `major` and explicit versions outside major version 4. It creates a release commit updating the workspace versions, `Cargo.lock`, `RELEASE_NOTES`, and the `tokio-boring` README dependency example, then prints commands for a release PR targeting `v4.x`.
 
-A release PR contains exactly one commit, with all four published crates resolving to the new version. The PR is merged into `master` or `v4.x` using the repository's rebase-and-merge strategy, and its post-rebase merge commit must remain reachable from the selected target branch when the release is started.
+A release PR contains exactly one commit, with all five published crates on `master` (or all four on `v4.x`) resolving to the new version. The PR is merged into `master` or `v4.x` using the repository's rebase-and-merge strategy, and its post-rebase merge commit must remain reachable from the selected target branch when the release is started.
 
-The release workflow is run from `master` through **Actions → Publish to crates.io** with the release PR's target branch, merged PR number, and expected version, without the `v` prefix. It verifies the PR, merge commit, and crate versions before creating the immutable tag and publishing `boring-sys`. Once the first crate succeeds, it creates or reuses a non-latest GitHub Release and publishes `boring`, `tokio-boring`, and `hyper-boring` in dependency order. The GitHub Release is updated after each crate succeeds with a link to its crates.io version.
+The release workflow is run from `master` through **Actions → Publish to crates.io** with the release PR's target branch, merged PR number, and expected version, without the `v` prefix. It verifies the PR, merge commit, and crate versions before creating the immutable tag and publishing `boring-vendored` followed by `boring-sys` for `master`, or `boring-sys` first for `v4.x`. Once those crates succeed, it creates or reuses a non-latest GitHub Release and publishes `boring`, `tokio-boring`, and `hyper-boring` in dependency order. The GitHub Release is updated after each crate succeeds with a link to its crates.io version.
 
 The annotated `v<version>` tag is created before publication as the release's immutable anchor. A partially completed release remains a non-latest GitHub Release and can be rerun with the same inputs; already-published crates remain linked in the Release body. After all crates publish successfully, a stable `master` release becomes the latest release unless a higher version is already latest; `v4.x` releases and prereleases never become latest. Pushing a tag alone does not publish a release. The `crates-io` environment policy permits `master` and retains its required reviewers.
 
@@ -46,7 +46,7 @@ Versions with a prerelease component, such as `5.4.0-rc.1`, are marked as GitHub
  * `X509StoreBuilder::add_cert` takes a reference.
  * `hyper` 0.x support has been removed. Use `hyper` 1.x.
 
-To support both v4 and v5, add `boring = ">=4.22,<6"` to `Cargo.toml`. If you need to auto-detect the version selected, add `boring-sys = ">=4.22,<6"` as a direct dependency, and in your `build.rs` check if `DEP_BORINGSSL_VERSION_MAJOR` env var is set to `5`. Versions older than 5.2.0 don't set it.
+To support both v4 and v5, add `boring = ">=4.22,<6"` to `Cargo.toml`. If you need to auto-detect the version selected, add `boring-sys = ">=4.22,<6"` as a direct dependency, and in your `build.rs` check if `DEP_BORING_VERSION_MAJOR` is set to `5`, falling back to `DEP_BORINGSSL_VERSION_MAJOR` for releases before the vendored build was split out. Versions older than 5.2.0 don't set either variable.
 
 ## Contribution
 

@@ -1,0 +1,53 @@
+[package]
+name = "boring-vendored"
+version = { workspace = true }
+license = "MIT"
+description = "Vendored BoringSSL build for boring-sys"
+repository = { workspace = true }
+links = "boring"
+build = "build/main.rs"
+readme = "README.md"
+categories = ["cryptography", "external-ffi-bindings"]
+keywords = ["tls", "boringssl", "openssl", "fips", "vendored"]
+edition = { workspace = true }
+rust-version = { workspace = true }
+include = [
+    "/*.md",
+    "/*.toml",
+    "/LICENSE-MIT",
+    "/cmake/*.cmake",
+    "/deps/boringssl/**/*.[chS]",
+    "/deps/boringssl/**/*.inc",
+    "/deps/boringssl/**/*.asm",
+    "/deps/boringssl/**/*.pl",
+    "/deps/boringssl/**/*.go",
+    "/deps/boringssl/**/*.cmake",
+    "/deps/boringssl/**/go.mod",
+    "/deps/boringssl/**/go.sum",
+    "/deps/boringssl/crypto/obj/obj_mac.num",
+    "/deps/boringssl/crypto/obj/objects.txt",
+    "/deps/boringssl/crypto/err/*.errordata",
+    "/deps/boringssl/**/*.bzl",
+    "/deps/boringssl/**/*.cc",
+    "/deps/boringssl/**/*.cpp",
+    "/deps/boringssl/**/*.in",
+    "/deps/boringssl/**/CMakeLists.txt",
+    "/deps/boringssl/**/sources.cmake",
+    "/deps/boringssl/**/util/go_tests.txt",
+    "/deps/boringssl/LICENSE",
+    "/build/*",
+    "/src",
+    "/patches",
+]
+
+[features]
+fips = []
+rpk = []
+allow-crl-extensions-bad-version = []
+underscore-wildcards = []
+relax-cert-validation = []
+
+[build-dependencies]
+cmake = { workspace = true }
+fs_extra = { workspace = true }
+fslock = { workspace = true }

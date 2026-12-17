@@ -15,6 +15,8 @@ use std::convert::TryInto;
 use std::ffi::c_void;
 use std::os::raw::{c_char, c_int, c_uint, c_ulong};
 
+use boring_vendored as _;
+
 #[allow(
     clippy::manual_div_ceil,
     clippy::useless_transmute,

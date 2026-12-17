@@ -91,6 +91,14 @@ name = "boring-sys"
 version = "5.7.2"
 dependencies = [
  "bindgen",
+ "boring-vendored",
+ "fs_extra",
+]
+
+[[package]]
+name = "boring-vendored"
+version = "5.7.2"
+dependencies = [
  "cmake",
  "fs_extra",
  "fslock",

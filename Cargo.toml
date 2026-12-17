@@ -2,6 +2,7 @@
 members = [
     "boring",
     "boring-sys",
+    "boring-vendored",
     "tokio-boring",
     "hyper-boring"
 ]
@@ -23,6 +24,7 @@ push = false
 
 [workspace.dependencies]
 boring-sys = { version = "5.7.2", path = "./boring-sys", default-features = false }
+boring-vendored = { version = "5.7.2", path = "./boring-vendored", default-features = false }
 boring = { version = "5.7.2", path = "./boring", default-features = false }
 tokio-boring = { version = "5.7.2", path = "./tokio-boring", default-features = false }
 

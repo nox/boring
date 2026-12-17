@@ -183,7 +183,11 @@ jobs:
           trap 'rm -f "${metadata}"' EXIT
           cargo metadata --no-deps --format-version 1 >"${metadata}"
 
-          for package in boring-sys boring tokio-boring hyper-boring; do
+          packages=(boring-sys boring tokio-boring hyper-boring)
+          if [[ "${TARGET_BRANCH}" == "master" ]]; then
+            packages=(boring-vendored "${packages[@]}")
+          fi
+          for package in "${packages[@]}"; do
             package_version="$(jq -r --arg package "${package}" \
               '[.packages[] | select(.name == $package) | .version] | if length == 1 then .[0] else empty end' \
               "${metadata}")"
@@ -399,6 +403,12 @@ jobs:
       - uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18 # v1.0.5
         id: auth
 
+      - name: Publish boring-vendored
+        if: inputs.target_branch == 'master'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: '"${RUNNER_TEMP}/publish-crate.sh" boring-vendored'
+
       - name: Publish boring-sys
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
@@ -426,8 +436,12 @@ jobs:
               -f "make_latest=false" \
               -f "body=${body}" >/dev/null
           else
-            release_body="$(printf 'Release %s\n\nPR: #%s\nCommit: \x60%s\x60\n\n- boring-sys: [published](https://crates.io/crates/boring-sys/%s)\n- boring: publishing\n- tokio-boring: publishing\n- hyper-boring: publishing\n\nStatus: Incomplete\n' \
-              "${release_tag}" "${PR_NUMBER}" "${MERGE_COMMIT_SHA}" "${EXPECTED_VERSION}")"
+            vendored_status=""
+            if [[ "${TARGET_BRANCH}" == "master" ]]; then
+              vendored_status="- boring-vendored: [published](https://crates.io/crates/boring-vendored/${EXPECTED_VERSION})"$'\n'
+            fi
+            release_body="$(printf 'Release %s\n\nPR: #%s\nCommit: \x60%s\x60\n\n%s- boring-sys: [published](https://crates.io/crates/boring-sys/%s)\n- boring: publishing\n- tokio-boring: publishing\n- hyper-boring: publishing\n\nStatus: Incomplete\n' \
+              "${release_tag}" "${PR_NUMBER}" "${MERGE_COMMIT_SHA}" "${vendored_status}" "${EXPECTED_VERSION}")"
             release_id="$(gh api --method POST \
               "repos/${GITHUB_REPOSITORY}/releases" \
               -f "tag_name=${release_tag}" \
@@ -440,6 +454,12 @@ jobs:
               --jq '.id')"
           fi
           echo "RELEASE_ID=${release_id}" >>"${GITHUB_ENV}"
+
+      - name: Mark boring-vendored published
+        if: inputs.target_branch == 'master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"${RUNNER_TEMP}/update-release.sh" boring-vendored'
 
       - name: Mark boring-sys published
         env:

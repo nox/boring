@@ -398,7 +398,7 @@ jobs:
       id: test-cache-restore
       with:
         path: .cache/build-dir
-        key: wintest-v2-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'boring-sys/build/**/*.rs') }}
+        key: wintest-v2-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'boring-sys/build/**/*.rs', 'boring-vendored/build/**/*.rs') }}
     - name: Build tests
       # We `build` because we want the linker to verify we are cross-compiling correctly for check-only targets.
       run: cargo build -vv --target ${{ matrix.target }} --tests ${{ matrix.extra_test_args }}
@@ -416,19 +416,19 @@ jobs:
       run: cargo test --target ${{ matrix.target }} ${{ matrix.extra_test_args }}
       shell: bash
       env: ${{ matrix.custom_env }}
-    - name: Test boring-sys cargo publish
+    - name: Test boring-vendored cargo publish
       if: "matrix.thing != 'i686-mingw' && matrix.thing != 'i686-msvc' && matrix.thing != 'x86_64-mingw'" # slowest builds
       # Running `cargo publish --dry-run` tests two things:
       #
-      # 1. That `boring-sys` can build BoringSSL with just the files included
+      # 1. That `boring-vendored` can build BoringSSL with just the files included
       #    in the crates.io package (as determined by the `include` field in
       #    the `Cargo.toml`).
-      # 2. That the final `boring-sys` package size, including the BoringSSL
+      # 2. That the final `boring-vendored` package size, including the BoringSSL
       #    submodules, is not too large to be published to `crates.io`.
       #
       # Both of these may no longer be the case after updating the BoringSSL
       # submodules to a new revision, so it's important to test this on CI.
-      run: cargo publish --dry-run --target ${{ matrix.target }} -p boring-sys
+      run: cargo publish --dry-run --target ${{ matrix.target }} -p boring-vendored
       shell: bash
       env: ${{ matrix.custom_env }}
 
@@ -449,18 +449,18 @@ jobs:
         cache: false
     - name: Run tests
       run: cargo test --features fips
-    - name: Test boring-sys cargo publish (FIPS)
+    - name: Test boring-vendored cargo publish (FIPS)
       # Running `cargo publish --dry-run` tests two things:
       #
-      # 1. That `boring-sys` can build BoringSSL with just the files included
+      # 1. That `boring-vendored` can build BoringSSL with just the files included
       #    in the crates.io package (as determined by the `include` field in
       #    the `Cargo.toml`).
-      # 2. That the final `boring-sys` package size, including the BoringSSL
+      # 2. That the final `boring-vendored` package size, including the BoringSSL
       #    submodules, is not too large to be published to `crates.io`.
       #
       # Both of these may no longer be the case after updating the BoringSSL
       # submodules to a new revision, so it's important to test this on CI.
-      run: cargo publish --dry-run -p boring-sys --features fips
+      run: cargo publish --dry-run -p boring-vendored --features fips
 
   test-boringssl:
     name: Test BoringSSL upstream test suite
@@ -476,26 +476,26 @@ jobs:
         cache: false
     - name: Install build tools (ninja, cmake)
       run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
-    - name: Apply boring-sys patches
-      working-directory: boring-sys/deps/boringssl
+    - name: Apply boring-vendored patches
+      working-directory: boring-vendored/deps/boringssl
       run: |
         for p in boring-pq.patch rpk.patch underscore-wildcards.patch; do
           echo "Applying $p"
           patch -p1 < "../../patches/$p"
         done
     - name: Configure BoringSSL build
-      working-directory: boring-sys/deps/boringssl
+      working-directory: boring-vendored/deps/boringssl
       # GCC on Ubuntu 26.04 reports a false-positive `stringop-overflow` in Keccak's
       # left_encode. Keep the warning visible without failing BoringSSL's -Werror build.
       run: cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-Wno-error=stringop-overflow
     - name: Build BoringSSL
-      working-directory: boring-sys/deps/boringssl
+      working-directory: boring-vendored/deps/boringssl
       run: ninja -C build
     - name: Run BoringSSL C/C++ test suite
-      working-directory: boring-sys/deps/boringssl
+      working-directory: boring-vendored/deps/boringssl
       run: go run util/all_tests.go
     - name: Run BoringSSL SSL runner tests
-      working-directory: boring-sys/deps/boringssl/ssl/test/runner
+      working-directory: boring-vendored/deps/boringssl/ssl/test/runner
       run: go test
 
   cross-build:
