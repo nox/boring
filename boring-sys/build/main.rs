@@ -143,13 +143,20 @@ fn get_cpp_runtime_lib(config: &Config) -> Option<String> {
 }
 
 fn bssl_dir(config: &Config) -> Result<&Path, &'static str> {
-    config.env.bssl_dir.as_deref().ok_or("DEP_BORING_BSSL_DIR")
+    if let Some(path) = &config.env.path {
+        if !path.exists() {
+            println!("cargo:warning=built path doesn't exist: {}", path.display());
+        }
+        Ok(path)
+    } else {
+        config.env.bssl_dir.as_deref().ok_or("DEP_BORING_BSSL_DIR")
+    }
 }
 
 fn emit_link_directives(config: &Config) -> Result<(), &'static str> {
     let bssl_dir = bssl_dir(config)?;
     let msvc_lib_subdir = msvc_lib_subdir(config);
-    let subdirs = if config.features.fips && config.path_is_set {
+    let subdirs = if config.features.fips && config.env.path.is_some() {
         &["lib"][..]
     } else {
         &["lib", "crypto", "ssl", ""][..]
@@ -192,8 +199,30 @@ fn check_include_path(path: PathBuf) -> Result<PathBuf, String> {
     }
 }
 
+fn get_include_path(config: &Config) -> Result<PathBuf, String> {
+    if let Some(path) = &config.env.include_path {
+        return check_include_path(path.to_owned());
+    }
+
+    if let Some(path) = &config.env.path {
+        return check_include_path(path.join("include"));
+    }
+
+    if let Some(path) = &config.env.provider_include_path {
+        return check_include_path(path.to_owned());
+    }
+
+    let source_path = config
+        .env
+        .source_path
+        .as_ref()
+        .ok_or_else(|| "No BoringSSL include path was provided".to_owned())?;
+    check_include_path(source_path.join("include"))
+        .or_else(|_| check_include_path(source_path.join("src").join("include")))
+}
+
 fn generate_bindings(config: &Config) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let include_path = check_include_path(config.env.include_path.clone())?;
+    let include_path = get_include_path(config)?;
     let target_rust_version = bindgen::RustTarget::stable(77, 0)
         .map_err(|e| format!("bindgen does not recognize target rust version: {e}"))?;
 
@@ -341,11 +370,7 @@ fn install_artifacts(
         }
         fs::copy(bssl_build_dir.join(lib), lib_dir.join(lib))?;
     }
-    fs_extra::dir::copy(
-        check_include_path(config.env.include_path.clone())?,
-        &install_dir,
-        &Default::default(),
-    )?;
+    fs_extra::dir::copy(get_include_path(config)?, &install_dir, &Default::default())?;
     eprintln!(
         "installed BoringSSL artifacts into {}",
         install_dir.display()
@@ -368,6 +393,17 @@ fn ensure_err_lib_enum_is_named(source_code: &mut Vec<u8>) {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
+    let uses_precompiled_library = config.env.path.is_some() || config.env.no_link;
+    let patches_required = (config.features.rpk
+        || config.features.underscore_wildcards
+        || config.features.relax_cert_validation)
+        && !config.env.assume_patched;
+    if uses_precompiled_library && patches_required {
+        println!("cargo:warning=precompiled BoringSSL was provided, so patches will be ignored");
+    }
+    if uses_precompiled_library && config.env.export_to_install_dir.is_some() {
+        return Err("`BORING_BSSL{{,_FIPS_}}INSTALL_DIR` cannot be used together with a precompiled or externally linked library".into());
+    }
     if !config.provider_linked && !config.env.docs_rs && !config.env.no_link {
         emit_link_directives(&config)?;
     }

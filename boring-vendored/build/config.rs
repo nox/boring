@@ -33,7 +33,6 @@ pub(crate) struct ResolvedEnvVar<T> {
 
 pub(crate) struct Env {
     pub(crate) path: Option<PathBuf>,
-    pub(crate) include_path: Option<PathBuf>,
     pub(crate) source_path: Option<PathBuf>,
     pub(crate) assume_patched: bool,
     pub(crate) sysroot: Option<PathBuf>,
@@ -108,30 +107,17 @@ impl Config {
         }
 
         let is_precompiled_native_lib = self.env.path.is_some() || self.env.no_link;
-        let is_external_native_lib_source =
-            !is_precompiled_native_lib && self.env.source_path.is_none();
+        if is_precompiled_native_lib {
+            return Ok(());
+        }
+
+        let is_external_native_lib_source = self.env.source_path.is_none();
 
         if self.env.assume_patched && is_external_native_lib_source {
             return Err(
                 "`BORING_BSSL_{{,_FIPS}}_ASSUME_PATCHED` env variable is supposed to be used with\
                 `BORING_BSSL{{,_FIPS}}_PATH`, `BORING_BSSL{{,_FIPS}}_NO_LINK`, or `BORING_BSSL{{,_FIPS}}_SOURCE_PATH` env variables",
             );
-        }
-
-        let features_with_patches_enabled = self.features.rpk
-            || self.features.underscore_wildcards
-            || self.features.relax_cert_validation;
-
-        let patches_required = features_with_patches_enabled && !self.env.assume_patched;
-
-        if is_precompiled_native_lib && patches_required {
-            println!(
-                "cargo:warning=precompiled BoringSSL was provided, so patches will be ignored"
-            );
-        }
-
-        if self.env.export_to_install_dir.is_some() && is_precompiled_native_lib {
-            return Err("`BORING_BSSL{{,_FIPS_}}INSTALL_DIR` cannot be used together with a precompiled or externally linked library");
         }
         Ok(())
     }
@@ -205,7 +191,6 @@ impl Env {
 
         Self {
             path: boringssl_var("BORING_BSSL_PATH").map(PathBuf::from), // gets BORING_BSSL_FIPS_PATH if fips is enabled
-            include_path: boringssl_var("BORING_BSSL_INCLUDE_PATH").map(PathBuf::from), // gets BORING_BSSL_FIPS_INCLUDE_PATH if fips is enabled
             source_path: boringssl_var("BORING_BSSL_SOURCE_PATH").map(PathBuf::from), // gets BORING_BSSL_FIPS_SOURCE_PATH if fips is enabled
             assume_patched: boringssl_var("BORING_BSSL_ASSUME_PATCHED") // gets BORING_BSSL_FIPS_ASSUME_PATCHED if fips is enabled
                 .is_some_and(|v| !v.is_empty()),

@@ -451,17 +451,10 @@ fn run_command(command: &mut Command) -> io::Result<Output> {
     Ok(out)
 }
 
-fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
+fn build_boringssl(config: &Config) -> &Path {
     static BUILD_SOURCE_PATH: OnceLock<PathBuf> = OnceLock::new();
 
     BUILD_SOURCE_PATH.get_or_init(|| {
-        if let Some(path) = &config.env.path {
-            if !path.exists() {
-                println!("cargo:warning=built path doesn't exist: {}", path.display());
-            }
-            return path.into();
-        }
-
         let mut cfg = get_boringssl_cmake_config(config);
 
         let num_jobs = std::env::var("NUM_JOBS").ok().or_else(|| {
@@ -504,9 +497,9 @@ fn get_cpp_runtime_lib(config: &Config) -> Option<String> {
 }
 
 fn emit_link_directives(config: &Config) {
-    let bssl_dir = build_boringssl_or_get_prebuilt(config);
+    let bssl_dir = build_boringssl(config);
     let msvc_lib_subdir = msvc_lib_subdir(config);
-    let subdirs = if config.is_bazel || (config.features.fips && config.env.path.is_some()) {
+    let subdirs = if config.is_bazel {
         &["lib"][..]
     } else {
         &["lib", "crypto", "ssl", ""][..]
@@ -547,8 +540,15 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
+    let active = config.env.path.is_none() && !config.env.no_link;
+    println!("cargo:active={active}");
+    if !active {
+        println!("cargo:linked=false");
+        return Ok(());
+    }
+
     ensure_patches_applied(&config)?;
-    let linked = !config.env.docs_rs && !config.env.no_link && config.env.path.is_none();
+    let linked = !config.env.docs_rs;
     if linked {
         emit_link_directives(&config);
     }
@@ -556,13 +556,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "cargo:include_path={}",
         get_include_path(&config)?.display()
     );
-    println!("cargo:path_is_set={}", config.env.path.is_some());
     println!("cargo:linked={linked}");
-    if (!config.env.docs_rs && !config.env.no_link) || config.env.export_to_install_dir.is_some() {
-        println!(
-            "cargo:bssl_dir={}",
-            build_boringssl_or_get_prebuilt(&config).display()
-        );
+    if !config.env.docs_rs || config.env.export_to_install_dir.is_some() {
+        println!("cargo:bssl_dir={}", build_boringssl(&config).display());
     }
     Ok(())
 }
@@ -584,14 +580,6 @@ fn check_include_path(path: PathBuf) -> Result<PathBuf, String> {
 }
 
 fn get_include_path(config: &Config) -> Result<PathBuf, String> {
-    if let Some(path) = &config.env.include_path {
-        return check_include_path(path.to_owned());
-    }
-
-    if let Some(bssl_path) = &config.env.path {
-        return check_include_path(bssl_path.join("include"));
-    }
-
     let src_path = get_boringssl_source_path(config);
     check_include_path(src_path.join("include"))
         .or_else(|_| check_include_path(src_path.join("src").join("include")))

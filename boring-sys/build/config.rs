@@ -11,17 +11,23 @@ pub(crate) struct Config {
     pub(crate) target_env: String,
     pub(crate) target_abi: String,
     pub(crate) features: Features,
-    pub(crate) path_is_set: bool,
     pub(crate) provider_linked: bool,
     pub(crate) env: Env,
 }
 
 pub(crate) struct Features {
     pub(crate) fips: bool,
+    pub(crate) rpk: bool,
+    pub(crate) underscore_wildcards: bool,
+    pub(crate) relax_cert_validation: bool,
 }
 
 pub(crate) struct Env {
-    pub(crate) include_path: PathBuf,
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) include_path: Option<PathBuf>,
+    pub(crate) source_path: Option<PathBuf>,
+    pub(crate) assume_patched: bool,
+    pub(crate) provider_include_path: Option<PathBuf>,
     pub(crate) bssl_dir: Option<PathBuf>,
     pub(crate) sysroot: Option<PathBuf>,
     pub(crate) debug: Option<OsString>,
@@ -60,8 +66,12 @@ impl Config {
             unix,
             target_env,
             target_abi,
-            features: Features { fips: is_fips },
-            path_is_set: env::var("DEP_BORING_PATH_IS_SET").as_deref() == Ok("true"),
+            features: Features {
+                fips: is_fips,
+                rpk: env::var_os("CARGO_FEATURE_RPK").is_some(),
+                underscore_wildcards: env::var_os("CARGO_FEATURE_UNDERSCORE_WILDCARDS").is_some(),
+                relax_cert_validation: env::var_os("CARGO_FEATURE_RELAX_CERT_VALIDATION").is_some(),
+            },
             provider_linked: env::var("DEP_BORING_LINKED").as_deref() == Ok("true"),
         })
     }
@@ -96,9 +106,12 @@ impl Env {
         };
 
         Self {
-            include_path: env::var_os("DEP_BORING_INCLUDE_PATH")
-                .expect("DEP_BORING_INCLUDE_PATH")
-                .into(),
+            path: boringssl_var("BORING_BSSL_PATH").map(Into::into),
+            include_path: boringssl_var("BORING_BSSL_INCLUDE_PATH").map(Into::into),
+            source_path: boringssl_var("BORING_BSSL_SOURCE_PATH").map(Into::into),
+            assume_patched: boringssl_var("BORING_BSSL_ASSUME_PATCHED")
+                .is_some_and(|v| !v.is_empty()),
+            provider_include_path: env::var_os("DEP_BORING_INCLUDE_PATH").map(Into::into),
             bssl_dir: env::var_os("DEP_BORING_BSSL_DIR").map(Into::into),
             sysroot: boringssl_var("BORING_BSSL_SYSROOT").map(Into::into),
             debug: target_var("DEBUG"),
