@@ -534,7 +534,7 @@ fn emit_link_directives(config: &Config) {
 
 fn main() -> ExitCode {
     if let Err(e) = run() {
-        eprintln!("boring-sys failed: {e}");
+        eprintln!("boring-vendored failed: {e}");
         println!(
             "cargo::error={}",
             e.to_string().trim_ascii().replace('\n', "\ncargo::error=")
@@ -556,7 +556,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "cargo:include_path={}",
         get_include_path(&config)?.display()
     );
-    println!("cargo:is_bazel={}", config.is_bazel);
     println!("cargo:path_is_set={}", config.env.path.is_some());
     println!("cargo:linked={linked}");
     if (!config.env.docs_rs && !config.env.no_link) || config.env.export_to_install_dir.is_some() {

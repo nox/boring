@@ -149,7 +149,7 @@ fn bssl_dir(config: &Config) -> Result<&Path, &'static str> {
 fn emit_link_directives(config: &Config) -> Result<(), &'static str> {
     let bssl_dir = bssl_dir(config)?;
     let msvc_lib_subdir = msvc_lib_subdir(config);
-    let subdirs = if config.is_bazel || (config.features.fips && config.path_is_set) {
+    let subdirs = if config.features.fips && config.path_is_set {
         &["lib"][..]
     } else {
         &["lib", "crypto", "ssl", ""][..]

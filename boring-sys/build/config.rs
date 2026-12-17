@@ -11,7 +11,6 @@ pub(crate) struct Config {
     pub(crate) target_env: String,
     pub(crate) target_abi: String,
     pub(crate) features: Features,
-    pub(crate) is_bazel: bool,
     pub(crate) path_is_set: bool,
     pub(crate) provider_linked: bool,
     pub(crate) env: Env,
@@ -37,11 +36,11 @@ pub(crate) struct Env {
 impl Config {
     pub(crate) fn from_env() -> Result<Self, &'static str> {
         let out_dir = env::var_os("OUT_DIR").ok_or("OUT_DIR")?.into();
-        let host = env::var("HOST").map_err(|_| "HOST")?;
-        let target = env::var("TARGET").map_err(|_| "TARGET")?;
-        let target_arch = env::var("CARGO_CFG_TARGET_ARCH").map_err(|_| "CARGO_CFG_TARGET_ARCH")?;
-        let target_os = env::var("CARGO_CFG_TARGET_OS").map_err(|_| "CARGO_CFG_TARGET_OS")?;
-        let target_env = env::var("CARGO_CFG_TARGET_ENV").map_err(|_| "CARGO_CFG_TARGET_ENV")?;
+        let host = env::var("HOST").unwrap();
+        let target = env::var("TARGET").unwrap();
+        let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
+        let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+        let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap();
         let target_abi = env::var("CARGO_CFG_TARGET_ABI").unwrap_or_default();
         let unix = env::var("CARGO_CFG_UNIX").is_ok();
         let is_fips = env::var_os("CARGO_FEATURE_FIPS").is_some();
@@ -54,7 +53,7 @@ impl Config {
 
         Ok(Self {
             out_dir,
-            env: Env::from_env(&host, &target, is_fips)?,
+            env: Env::from_env(&host, &target, is_fips),
             target,
             target_arch,
             target_os,
@@ -62,7 +61,6 @@ impl Config {
             target_env,
             target_abi,
             features: Features { fips: is_fips },
-            is_bazel: env::var("DEP_BORING_IS_BAZEL").as_deref() == Ok("true"),
             path_is_set: env::var("DEP_BORING_PATH_IS_SET").as_deref() == Ok("true"),
             provider_linked: env::var("DEP_BORING_LINKED").as_deref() == Ok("true"),
         })
@@ -70,7 +68,7 @@ impl Config {
 }
 
 impl Env {
-    fn from_env(host: &str, target: &str, is_fips: bool) -> Result<Self, &'static str> {
+    fn from_env(host: &str, target: &str, is_fips: bool) -> Self {
         let var_prefix = if host == target { "HOST" } else { "TARGET" };
         let target_with_underscores = target.replace('-', "_");
 
@@ -97,9 +95,9 @@ impl Env {
             }
         };
 
-        Ok(Self {
+        Self {
             include_path: env::var_os("DEP_BORING_INCLUDE_PATH")
-                .ok_or("DEP_BORING_INCLUDE_PATH")?
+                .expect("DEP_BORING_INCLUDE_PATH")
                 .into(),
             bssl_dir: env::var_os("DEP_BORING_BSSL_DIR").map(Into::into),
             sysroot: boringssl_var("BORING_BSSL_SYSROOT").map(Into::into),
@@ -110,7 +108,7 @@ impl Env {
             no_link: boringssl_var("BORING_BSSL_NO_LINK").is_some_and(|v| !v.is_empty()),
             docs_rs: var("DOCS_RS").is_some(),
             export_to_install_dir: boringssl_var("BORING_BSSL_INSTALL_DIR").map(Into::into),
-        })
+        }
     }
 }
 
